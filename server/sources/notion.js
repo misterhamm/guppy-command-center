@@ -104,7 +104,16 @@ async function taskMap() {
     category: findProp(P, ['select', 'checkbox'], [/categor/i, /personal/i, /type/i]),
     client: findProp(P, ['relation'], [/client/i, /compan/i]),
     projects: findProp(P, ['relation'], [/project/i]),
-    notes: findProp(P, ['rich_text'], [/note/i, /detail/i, /description/i])
+    notes: findProp(P, ['rich_text'], [/note/i, /detail/i, /description/i]),
+    area: findProp(P, ['select', 'status', 'rich_text'], [/^area$/i, /life area/i]),
+    energy: findProp(P, ['select', 'status', 'rich_text'], [/energy/i]),
+    estimate: findProp(P, ['select', 'status', 'rich_text'], [/estimate/i, /^time$/i, /duration/i]),
+    context: findProp(P, ['multi_select', 'select', 'rich_text'], [/^context$/i, /^place$/i, /location/i]),
+    scheduledStart: findProp(P, ['date'], [/scheduled\s*start/i, /start\s*time/i]),
+    scheduledEnd: findProp(P, ['date'], [/scheduled\s*end/i, /end\s*time/i]),
+    googleEventId: findProp(P, ['rich_text'], [/google.*event/i, /event\s*id/i]),
+    calendarMode: findProp(P, ['select', 'status', 'rich_text'], [/calendar\s*mode/i]),
+    opportunity: findProp(P, ['relation'], [/opportunit/i])
   };
   console.log('[notion] task property map:', Object.fromEntries(Object.entries(_taskMap).map(([k, v]) => [k, v ? v.name : '(none)'])));
   return _taskMap;
@@ -134,6 +143,13 @@ async function projMap() {
 
 const plain = rt => (rt || []).map(x => x.plain_text).join('');
 
+function readDateStart(page, prop, { dateOnly = false } = {}) {
+  if (!prop) return '';
+  const v = page.properties[prop.name];
+  if (!v || v.type !== 'date' || !v.date || !v.date.start) return '';
+  return dateOnly ? v.date.start.slice(0, 10) : v.date.start;
+}
+
 function readProp(page, prop) {
   if (!prop) return undefined;
   const v = page.properties[prop.name];
@@ -143,8 +159,9 @@ function readProp(page, prop) {
     case 'rich_text': return plain(v.rich_text);
     case 'select': return v.select ? v.select.name : '';
     case 'status': return v.status ? v.status.name : '';
-    case 'date': return v.date && v.date.start ? v.date.start.slice(0, 10) : '';
+    case 'date': return readDateStart(page, prop, { dateOnly: true });
     case 'relation': return v.relation.map(r => r.id);
+    case 'multi_select': return v.multi_select.map(o => o.name);
     case 'checkbox': return v.checkbox;
     case 'files': return v.files.map(f => ({ name: f.name, kind: f.type, url: f.type === 'file' ? f.file.url : (f.external ? f.external.url : '') })).filter(f => f.url);
     default: return undefined;
@@ -155,6 +172,45 @@ function optionName(prop, value) {
   const opts = (prop.select && prop.select.options) || (prop.status && prop.status.options) || [];
   const hit = opts.find(o => o.name.toLowerCase() === String(value).toLowerCase());
   return hit ? hit.name : String(value);
+}
+
+const asList = value => Array.isArray(value)
+  ? value.map(v => String(v).trim()).filter(Boolean)
+  : String(value || '').split(/[,;\n]+/).map(s => s.trim()).filter(Boolean);
+
+function writeTextProp(properties, prop, value) {
+  if (!prop) return;
+  const text = String(value || '').trim();
+  properties[prop.name] = { rich_text: text ? [{ text: { content: text } }] : [] };
+}
+
+function writeOptionProp(properties, prop, value) {
+  if (!prop) return;
+  const text = String(value || '').trim();
+  if (prop.type === 'rich_text') return writeTextProp(properties, prop, text);
+  if (prop.type === 'select') {
+    properties[prop.name] = { select: text ? { name: optionName(prop, text) } : null };
+  } else if (prop.type === 'status' && text) {
+    properties[prop.name] = { status: { name: optionName(prop, text) } };
+  }
+}
+
+function writeContextProp(properties, prop, value) {
+  if (!prop) return;
+  const values = asList(value);
+  if (prop.type === 'multi_select') {
+    properties[prop.name] = { multi_select: values.map(name => ({ name })) };
+  } else if (prop.type === 'select') {
+    properties[prop.name] = { select: values.length ? { name: optionName(prop, values[0]) } : null };
+  } else if (prop.type === 'rich_text') {
+    writeTextProp(properties, prop, values.join(', '));
+  }
+}
+
+function writeDateProp(properties, prop, value) {
+  if (!prop) return;
+  const start = String(value || '').trim();
+  properties[prop.name] = { date: start ? { start } : null };
 }
 
 // Resolve a related page's title (client names, project names). Cached, plus a
@@ -206,12 +262,14 @@ async function queryAll(database_id) {
 
 // ---------- tasks ----------
 
-const PRIORITY_LABELS = { ASAP: 'ASAP', HIGH: 'High', NOW: 'Now', SOON: 'Soon', SOMEDAY: 'Someday' };
+const PRIORITY_LABELS = { ASAP: 'ASAP', HIGH: 'High', NOW: 'Now', MEDIUM: 'Medium', SOON: 'Soon', SOMEDAY: 'Someday' };
 
 async function normalizeTask(page, m, sort) {
   const status = readProp(page, m.status) || 'Not Started';
   const clientIds = readProp(page, m.client) || [];
   const projectIds = readProp(page, m.projects) || [];
+  const opportunityIds = readProp(page, m.opportunity) || [];
+  const context = readProp(page, m.context);
   const category = readProp(page, m.category);
   const personal = m.category && m.category.type === 'checkbox' ? !!category : String(category || 'Work').toLowerCase() === 'personal';
   return {
@@ -225,7 +283,17 @@ async function normalizeTask(page, m, sort) {
     done: ['done', 'cancelled', 'canceled', 'complete', 'completed'].includes(status.toLowerCase()),
     sort,
     status,
-    notes: readProp(page, m.notes) || ''
+    notes: readProp(page, m.notes) || '',
+    area: readProp(page, m.area) || '',
+    energy: readProp(page, m.energy) || '',
+    estimate: readProp(page, m.estimate) || '',
+    context: Array.isArray(context) ? context : asList(context),
+    scheduledStart: readDateStart(page, m.scheduledStart),
+    scheduledEnd: readDateStart(page, m.scheduledEnd),
+    googleEventId: readProp(page, m.googleEventId) || '',
+    calendarMode: readProp(page, m.calendarMode) || '',
+    opportunity: opportunityIds.length ? await pageTitle(opportunityIds[0]) : '',
+    opportunityIds
   };
 }
 
@@ -269,6 +337,26 @@ async function buildTaskProperties(patch, m) {
     else console.warn(`[notion] project "${patch.project}" not found — leaving relation unchanged`);
   }
   if ('notes' in patch && m.notes) properties[m.notes.name] = { rich_text: patch.notes ? [{ text: { content: patch.notes } }] : [] };
+  if ('area' in patch) writeOptionProp(properties, m.area, patch.area);
+  if ('energy' in patch) writeOptionProp(properties, m.energy, patch.energy);
+  if ('estimate' in patch) writeOptionProp(properties, m.estimate, patch.estimate);
+  if ('context' in patch) writeContextProp(properties, m.context, patch.context);
+  if ('scheduledStart' in patch) writeDateProp(properties, m.scheduledStart, patch.scheduledStart);
+  if ('scheduledEnd' in patch) writeDateProp(properties, m.scheduledEnd, patch.scheduledEnd);
+  if ('googleEventId' in patch) writeTextProp(properties, m.googleEventId, patch.googleEventId);
+  if ('calendarMode' in patch) writeOptionProp(properties, m.calendarMode, patch.calendarMode);
+  if (m.opportunity && ('opportunityIds' in patch || 'opportunityId' in patch || 'opportunity' in patch)) {
+    let ids = Array.isArray(patch.opportunityIds) ? patch.opportunityIds.filter(Boolean) : [];
+    if (!ids.length && patch.opportunityId) ids = [patch.opportunityId];
+    if (!ids.length && patch.opportunity) {
+      const id = await pageIdForTitle(patch.opportunity);
+      if (id) ids = [id];
+      else console.warn(`[notion] opportunity "${patch.opportunity}" not found - leaving relation unchanged`);
+    }
+    if (ids.length || patch.opportunity === '' || patch.opportunityId === '' || (Array.isArray(patch.opportunityIds) && !patch.opportunityIds.length)) {
+      properties[m.opportunity.name] = { relation: ids.map(id => ({ id })) };
+    }
+  }
   return properties;
 }
 

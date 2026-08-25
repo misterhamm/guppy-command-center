@@ -4,7 +4,7 @@ import { useMob } from './MobileApp.jsx';
 import { taskView, eventKind, eventView } from '../../lib/enrich.js';
 import { concernDot } from '../../lib/themes.js';
 import { findEvent, todayEvents, currentAndNext } from '../../lib/calendar.js';
-import { isStale, nextLate, nextDueNow, PRIORITIES, STATUSES, NOTION_URL, titleCase, PROJECT_STATUSES } from '../../lib/logic.js';
+import { isStale, nextLate, nextDueNow, PRIORITIES, STATUSES, NOTION_URL, titleCase, PROJECT_STATUSES, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../../lib/logic.js';
 import { fmtShort, timeRange } from '../../lib/dates.js';
 
 function Pill({ label, active, onClick, P }) {
@@ -80,6 +80,9 @@ export default function Sheets() {
 
   if (top.type === 'task' && dr) {
     const cat = dr.personal ? 'Personal' : 'Work';
+    const area = normalizeLifeArea(dr.area);
+    const context = Array.isArray(dr.context) ? dr.context : (dr.context ? [dr.context] : []);
+    const toggleContext = value => set({ context: context.includes(value) ? context.filter(x => x !== value) : [...context, value] });
     const dueChoices = [
       { label: 'Today', iso: todayISO }, { label: 'Tomorrow', iso: tomorrowISO }, { label: 'Next Mon', iso: nextMonISO }, { label: 'None', iso: '' }
     ];
@@ -100,6 +103,10 @@ export default function Sheets() {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
           {STATUSES.map(s => <Pill key={s} label={s} active={s === dr.status} P={P} onClick={() => set({ status: s, done: s === 'Done' })} />)}
         </div>
+        <Kicker>AREA</Kicker>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+          {LIFE_AREAS.map(a => <Pill key={a} label={a} active={a === area} P={P} onClick={() => set({ area: a })} />)}
+        </div>
         <Kicker>PRIORITY</Kicker>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
           {PRIORITIES.map(p => <Pill key={p} label={p} active={p === titleCase(dr.priority || '')} P={P} onClick={() => set({ priority: p.toUpperCase() })} />)}
@@ -108,6 +115,18 @@ export default function Sheets() {
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
           {dueChoices.map(o => <Pill key={o.label} label={o.label} active={(dr.dueISO || '') === o.iso} P={P} onClick={() => set({ dueISO: o.iso })} />)}
           <input type="date" value={dr.dueISO && !dueChoices.some(o => o.iso === dr.dueISO) ? dr.dueISO : ''} onChange={e => { const v = e.target.value; if (v) set({ dueISO: v }); }} style={{ fontSize: 12, color: 'var(--soft)', background: 'var(--card)', border: '1px solid var(--line2)', borderRadius: 99, padding: '7px 12px', width: 140 }} />
+        </div>
+        <Kicker>ENERGY</Kicker>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+          {['None', ...ENERGY_LEVELS].map(e => <Pill key={e} label={e} active={e === (dr.energy || 'None')} P={P} onClick={() => set({ energy: e === 'None' ? '' : e })} />)}
+        </div>
+        <Kicker>ESTIMATE</Kicker>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+          {['None', ...ESTIMATES].map(e => <Pill key={e} label={e} active={e === (dr.estimate || 'None')} P={P} onClick={() => set({ estimate: e === 'None' ? '' : e })} />)}
+        </div>
+        <Kicker>CONTEXT</Kicker>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+          {CONTEXTS.map(c => <Pill key={c} label={c} active={context.includes(c)} P={P} onClick={() => toggleContext(c)} />)}
         </div>
         {projectsEnabled && (
           <>
@@ -335,6 +354,10 @@ export default function Sheets() {
             )}
           </>
         )}
+        <Kicker>AREA</Kicker>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+          {LIFE_AREAS.map(a => <Pill key={a} label={a} active={a === eff.area} P={P} onClick={() => qaSet({ area: a })} />)}
+        </div>
         <Kicker>DUE</Kicker>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
           {dueOpts.map(o => <Pill key={o.label} label={o.label} active={eff.dueISO === o.iso} P={P} onClick={() => qaSet({ dueISO: qa.dueISO === o.iso ? '' : o.iso })} />)}

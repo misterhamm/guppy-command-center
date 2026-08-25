@@ -4,9 +4,10 @@ import { useDesk } from './DesktopApp.jsx';
 import QuickAddCard from './QuickAddCard.jsx';
 import TaskRow from './TaskRow.jsx';
 import { todoGroups, taskCounts, TODO_EMPTY_LINES } from '../../lib/selectors.js';
+import { normalizeLifeArea } from '../../lib/logic.js';
 
 export default function TodoView() {
-  const { tasks, todayISO, P } = useStore();
+  const { tasks, todayISO, P, projectsEnabled, lifeAreas } = useStore();
   const { todoQaOpen, setTodoQaOpen, listIdsRef, setSelId } = useDesk();
   const [filter, setFilter] = useState('all');
   const [showCompleted, setShowCompleted] = useState(false);
@@ -19,8 +20,12 @@ export default function TodoView() {
     { key: 'all', label: 'All Active · ' + open.length },
     { key: 'today', label: 'Today · ' + tdCount },
     { key: 'overdue', label: 'Overdue · ' + odCount },
-    { key: 'work', label: 'Work · ' + open.filter(t => !t.personal).length },
-    { key: 'personal', label: 'Personal · ' + open.filter(t => t.personal).length }
+    ...(projectsEnabled
+      ? [
+        { key: 'work', label: 'Work - ' + open.filter(t => !t.personal).length },
+        { key: 'personal', label: 'Personal - ' + open.filter(t => t.personal).length }
+      ]
+      : lifeAreas.map(area => ({ key: 'area:' + area, label: area + ' - ' + open.filter(t => normalizeLifeArea(t.area) === area).length })))
   ];
 
   return (
@@ -32,7 +37,7 @@ export default function TodoView() {
 
       {todoQaOpen && <QuickAddCard variant="todo" />}
 
-      <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'center' }}>
+      <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' }}>
         {filterDefs.map(f => {
           const active = filter === f.key;
           return (

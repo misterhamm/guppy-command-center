@@ -1,12 +1,59 @@
 // Task grouping/sorting rules shared by the desktop and mobile layouts.
 
 import { dueMeta, endOfWeekISO } from './dates.js';
-import { URGENT_PRIORITIES } from './logic.js';
+import { LIFE_AREAS, URGENT_PRIORITIES, normalizeLifeArea } from './logic.js';
 
 export const taskLate = (t, todayISO) => dueMeta(t.dueISO, todayISO).late;
 export const taskDueToday = (t, todayISO) => !!t.dueISO && t.dueISO === todayISO;
 export const taskDueThisWeek = (t, todayISO) => !!t.dueISO && t.dueISO > todayISO && t.dueISO <= endOfWeekISO(todayISO);
 const vis = t => !t.done || t.justDone;
+const PR_RANK = { ASAP: 0, HIGH: 1, NOW: 2, MEDIUM: 3, SOON: 4, SOMEDAY: 5 };
+const priorityRank = t => PR_RANK[String(t.priority || 'SOON').toUpperCase()] ?? PR_RANK.SOON;
+
+export function openTasksByImportance(tasks, todayISO) {
+  const dueKey = t => t.dueISO || '9999-12-31';
+  const bucket = t => {
+    if (taskLate(t, todayISO) > 0) return 0;
+    if (taskDueToday(t, todayISO)) return 1;
+    if (URGENT_PRIORITIES.includes(String(t.priority || '').toUpperCase())) return 2;
+    if (taskDueThisWeek(t, todayISO)) return 3;
+    return 4;
+  };
+  return tasks.filter(t => !t.done).slice().sort((a, b) => {
+    const ba = bucket(a), bb = bucket(b);
+    if (ba !== bb) return ba - bb;
+    const da = dueKey(a).localeCompare(dueKey(b));
+    if (da) return da;
+    return priorityRank(a) - priorityRank(b) || (a.sort ?? 0) - (b.sort ?? 0);
+  });
+}
+
+export function nextGoodMove(tasks, todayISO) {
+  return openTasksByImportance(tasks, todayISO)[0] || null;
+}
+
+export function lifeAreaSummaries(tasks, todayISO) {
+  const open = tasks.filter(t => !t.done);
+  return LIFE_AREAS.map(area => {
+    const raw = open.filter(t => normalizeLifeArea(t.area) === area);
+    const overdue = raw.filter(t => taskLate(t, todayISO) > 0).length;
+    const dueToday = raw.filter(t => taskDueToday(t, todayISO)).length;
+    const dueThisWeek = raw.filter(t => taskDueThisWeek(t, todayISO)).length;
+    const urgent = raw.filter(t => URGENT_PRIORITIES.includes(String(t.priority || '').toUpperCase())).length;
+    const attention = raw.filter(t => taskLate(t, todayISO) > 0 || taskDueToday(t, todayISO) || URGENT_PRIORITIES.includes(String(t.priority || '').toUpperCase())).length;
+    return {
+      area,
+      raw,
+      openCount: raw.length,
+      attention,
+      overdue,
+      dueToday,
+      dueThisWeek,
+      urgent,
+      next: openTasksByImportance(raw, todayISO)[0] || null
+    };
+  });
+}
 
 // Overview: overdue-first triage (confirmed deviation from the brief order),
 // then the rest of the week so a clear day doesn't read as a clear week.
@@ -43,6 +90,7 @@ export function todoGroups(tasks, filter, showCompleted, todayISO, P) {
   if (filter === 'overdue') filtered = filtered.filter(t => taskLate(t, todayISO) > 0);
   if (filter === 'work') filtered = filtered.filter(t => !t.personal);
   if (filter === 'personal') filtered = filtered.filter(t => t.personal);
+  if (filter && filter.startsWith('area:')) filtered = filtered.filter(t => normalizeLifeArea(t.area) === filter.slice(5));
   // Upcoming sorts by due date (undated last); overdue/today by priority
   const dueKey = t => t.dueISO || '9999-12-31';
   filtered = filtered.slice().sort((a, b) => {

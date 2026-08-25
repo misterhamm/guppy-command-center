@@ -32,6 +32,12 @@ async function cached(key, fn) {
 // source of truth once wired.
 let tasks = buildTasks();
 let projects = buildProjects();
+const OPTIONAL_TASK_FIELDS = [
+  'area', 'energy', 'estimate', 'context',
+  'scheduledStart', 'scheduledEnd', 'googleEventId', 'calendarMode',
+  'opportunity', 'opportunityId', 'opportunityIds'
+];
+const optionalTaskFields = body => Object.fromEntries(OPTIONAL_TASK_FIELDS.filter(k => k in body).map(k => [k, body[k]]));
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, sources: { notion: notion.configured(), gcal: gcal.configured(), gmail: gmail.configured(), guppy: guppy.configured() } }));
 
@@ -61,7 +67,8 @@ app.post('/api/tasks', async (req, res) => {
     done: false,
     sort: 99,
     status: 'Not Started',
-    notes: b.notes || ''
+    notes: b.notes || '',
+    ...optionalTaskFields(b)
   };
   tasks.push(task);
   res.json({ task, source: 'mock' });
@@ -74,7 +81,7 @@ app.patch('/api/tasks/:id', async (req, res) => {
   }
   const t = tasks.find(x => x.id === req.params.id);
   if (!t) return res.status(404).json({ error: 'not found' });
-  const allowed = ['name', 'client', 'project', 'dueISO', 'priority', 'personal', 'done', 'status', 'notes'];
+  const allowed = ['name', 'client', 'project', 'dueISO', 'priority', 'personal', 'done', 'status', 'notes', ...OPTIONAL_TASK_FIELDS];
   for (const k of allowed) if (k in (req.body || {})) t[k] = req.body[k];
   if ('done' in (req.body || {}) && !('status' in (req.body || {}))) t.status = t.done ? 'Done' : (t.status === 'Done' ? 'Not Started' : t.status);
   if ('status' in (req.body || {})) t.done = t.status === 'Done';

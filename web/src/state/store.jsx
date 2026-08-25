@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import { api } from '../api/client.js';
 import { THEMES } from '../lib/themes.js';
 import { localTodayISO, nowMinutes, addDays, nextMonday, fmtShort, dueMeta, endOfWeekISO } from '../lib/dates.js';
-import { reconcileRadarOrder, clientsMap, parseQuickAdd, URGENT_PRIORITIES } from '../lib/logic.js';
+import { reconcileRadarOrder, clientsMap, parseQuickAdd, URGENT_PRIORITIES, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../lib/logic.js';
 
 const StoreCtx = createContext(null);
 export const useStore = () => useContext(StoreCtx);
@@ -27,7 +27,7 @@ function applyThemeDom(theme) {
   if (m) m.setAttribute('content', theme === 'dark' ? '#12100C' : '#F7F5F1');
 }
 
-const EMPTY_QA = { category: PROJECTS_ENABLED ? 'Work' : 'Personal', name: '', client: '', project: '', dueISO: '', priority: 'Soon', notes: '', noteOpen: false, error: false };
+const EMPTY_QA = { category: PROJECTS_ENABLED ? 'Work' : 'Personal', name: '', client: '', project: '', area: 'Other', dueISO: '', priority: 'Soon', notes: '', noteOpen: false, error: false };
 
 // Text size: uniform zoom keeps the design's proportions while scaling type.
 // Defaults to 110% (per Chris — progressive lenses).
@@ -196,7 +196,25 @@ export function StoreProvider({ children }) {
   const retryTask = useCallback(async (id) => {
     const t = tasksRef.current.find(x => x.id === id);
     if (!t) return;
-    const ok = await writeTask(id, { done: t.done, name: t.name, dueISO: t.dueISO, priority: t.priority, status: t.status, notes: t.notes, client: t.client, project: t.project, personal: t.personal });
+    const ok = await writeTask(id, {
+      done: t.done,
+      name: t.name,
+      dueISO: t.dueISO,
+      priority: t.priority,
+      status: t.status,
+      notes: t.notes,
+      client: t.client,
+      project: t.project,
+      personal: t.personal,
+      area: normalizeLifeArea(t.area),
+      energy: t.energy || '',
+      estimate: t.estimate || '',
+      context: t.context || [],
+      scheduledStart: t.scheduledStart || '',
+      scheduledEnd: t.scheduledEnd || '',
+      googleEventId: t.googleEventId || '',
+      calendarMode: t.calendarMode || ''
+    });
     showToast(ok ? 'Saved to Notion ✓' : 'Still unreachable — will keep retrying');
   }, [writeTask, showToast]);
 
@@ -228,7 +246,15 @@ export function StoreProvider({ children }) {
   const saveTask = useCallback(async (d) => {
     const patch = {
       name: d.name, priority: d.priority, dueISO: d.dueISO,
-      status: d.status, notes: d.notes, done: d.status === 'Done'
+      status: d.status, notes: d.notes, done: d.status === 'Done',
+      area: normalizeLifeArea(d.area),
+      energy: d.energy || '',
+      estimate: d.estimate || '',
+      context: d.context || [],
+      scheduledStart: d.scheduledStart || '',
+      scheduledEnd: d.scheduledEnd || '',
+      googleEventId: d.googleEventId || '',
+      calendarMode: d.calendarMode || ''
     };
     if (PROJECTS_ENABLED) {
       patch.personal = d.personal;
@@ -282,6 +308,7 @@ export function StoreProvider({ children }) {
       parsed,
       client: PROJECTS_ENABLED ? (qa.client || parsed.client) : '',
       project: PROJECTS_ENABLED ? (qa.project || (qa.client ? '' : parsed.project)) : '',
+      area: normalizeLifeArea(qa.area),
       dueISO: qa.dueISO || parsed.dueISO,
       priority: qa.priority !== 'Soon' ? qa.priority : (parsed.priority || 'Soon'),
       name: parsed.detected.length && parsed.cleanName ? parsed.cleanName : qa.name
@@ -290,8 +317,8 @@ export function StoreProvider({ children }) {
 
   const qaSet = useCallback(patch => setQa(s => ({ ...s, ...patch })), []);
   const qaReset = useCallback(() => setQa(EMPTY_QA), []);
-  const qaPrefill = useCallback(({ client = '', project = '' }) => {
-    setQa(PROJECTS_ENABLED ? { ...EMPTY_QA, category: 'Work', client, project } : EMPTY_QA);
+  const qaPrefill = useCallback(({ client = '', project = '', area = 'Other' }) => {
+    setQa(PROJECTS_ENABLED ? { ...EMPTY_QA, category: 'Work', client, project, area } : { ...EMPTY_QA, area });
   }, []);
 
   // Returns true when the task was accepted (form can close).
@@ -310,6 +337,7 @@ export function StoreProvider({ children }) {
       dueISO: eff.dueISO || '',
       priority: prio,
       personal: PROJECTS_ENABLED ? qa.category === 'Personal' : true,
+      area: eff.area,
       notes: qa.notes
     };
     const dm = dueMeta(body.dueISO, todayISO);
@@ -392,6 +420,7 @@ export function StoreProvider({ children }) {
   const value = {
     ready, theme, setTheme, P,
     projectsEnabled: PROJECTS_ENABLED,
+    lifeAreas: LIFE_AREAS, energyLevels: ENERGY_LEVELS, estimates: ESTIMATES, contexts: CONTEXTS,
     textScale, cycleTextScale,
     view, setView,
     tasks, projects, orderedProjects, calendar, clients,

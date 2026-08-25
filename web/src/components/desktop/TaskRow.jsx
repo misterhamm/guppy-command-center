@@ -41,6 +41,7 @@ export default function TaskRow({ t, compact }) {
       {projectsEnabled && !!t.project && (
         <span style={{ fontSize: compact ? 11 : 11.5, fontWeight: 600, color: v.projChipColor, background: v.projChipBg, border: '1px solid transparent', padding: '2px 8px', borderRadius: 99 }}>{t.project}</span>
       )}
+      {!projectsEnabled && <span style={{ fontSize: compact ? 11 : 11.5, fontWeight: 700, color: v.areaChipColor, background: v.areaChipBg, padding: '2px 8px', borderRadius: 99, whiteSpace: 'nowrap' }}>{v.area}</span>}
       <span style={{ fontSize: 12, fontWeight: 700, color: v.dueColor, width: 84, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{v.dueDisplay}</span>
       <span
         onClick={e => { e.stopPropagation(); setMenu(m => (m === menuKey ? null : menuKey)); }}

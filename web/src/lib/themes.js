@@ -17,8 +17,9 @@ export const THEMES = {
       ASAP: { bg: '#C2452D', color: '#fff', rank: 0, weight: '800' },
       HIGH: { bg: 'rgba(194,69,45,.14)', color: '#A23A24', rank: 1, weight: '800' },
       NOW: { bg: '#F5E3BC', color: '#7a4d00', rank: 2, weight: '800' },
-      SOON: { bg: '#EDE9E1', color: '#4a443b', rank: 3, weight: '800' },
-      SOMEDAY: { bg: '#F1EDE4', color: '#6E6759', rank: 4, weight: '800' }
+      MEDIUM: { bg: 'rgba(30,122,82,.09)', color: '#1E7A52', rank: 3, weight: '800' },
+      SOON: { bg: '#EDE9E1', color: '#4a443b', rank: 4, weight: '800' },
+      SOMEDAY: { bg: '#F1EDE4', color: '#6E6759', rank: 5, weight: '800' }
     },
     STATUS: {
       'At Risk': { rail: '#C2452D', bg: '#C2452D', color: '#fff', word: 'AT RISK' },
@@ -26,6 +27,13 @@ export const THEMES = {
       'Active': { rail: '#1E7A52', bg: 'rgba(30,122,82,.1)', color: '#1E7A52', word: 'ACTIVE' },
       'Standby': { rail: '#6A5D93', bg: '#EEEAF5', color: '#6A5D93', word: 'STANDBY' },
       'On Hold': { rail: '#8a8375', bg: '#EDE9E1', color: '#4a443b', word: 'ON HOLD' }
+    },
+    AREA: {
+      Kids: { rail: '#1E7A52', bg: 'rgba(30,122,82,.09)', color: '#1E7A52' },
+      Johanna: { rail: '#9C6BA0', bg: '#F3EAF3', color: '#7A537C' },
+      House: { rail: '#8AA048', bg: '#EEF2E3', color: '#64723C' },
+      'Job Search': { rail: '#4E93C2', bg: '#E6EEF6', color: '#316C93' },
+      Other: { rail: '#8a8375', bg: '#F1EDE4', color: '#6E6759' }
     }
   },
   dark: {
@@ -42,8 +50,9 @@ export const THEMES = {
       ASAP: { bg: '#E0654B', color: '#fff', rank: 0, weight: '800' },
       HIGH: { bg: 'rgba(224,101,75,.2)', color: '#E0654B', rank: 1, weight: '800' },
       NOW: { bg: '#3B3115', color: '#E4BC64', rank: 2, weight: '800' },
-      SOON: { bg: '#403A2F', color: '#C4BCAC', rank: 3, weight: '800' },
-      SOMEDAY: { bg: '#2A2620', color: '#A69D8B', rank: 4, weight: '800' }
+      MEDIUM: { bg: 'rgba(63,179,125,.18)', color: '#3FB37D', rank: 3, weight: '800' },
+      SOON: { bg: '#403A2F', color: '#C4BCAC', rank: 4, weight: '800' },
+      SOMEDAY: { bg: '#2A2620', color: '#A69D8B', rank: 5, weight: '800' }
     },
     STATUS: {
       'At Risk': { rail: '#E0654B', bg: '#E0654B', color: '#fff', word: 'AT RISK' },
@@ -51,6 +60,13 @@ export const THEMES = {
       'Active': { rail: '#3FB37D', bg: 'rgba(63,179,125,.2)', color: '#3FB37D', word: 'ACTIVE' },
       'Standby': { rail: '#A99BC9', bg: '#2B2836', color: '#A99BC9', word: 'STANDBY' },
       'On Hold': { rail: '#968E7C', bg: '#403A2F', color: '#C4BCAC', word: 'ON HOLD' }
+    },
+    AREA: {
+      Kids: { rail: '#3FB37D', bg: 'rgba(63,179,125,.18)', color: '#3FB37D' },
+      Johanna: { rail: '#B889C0', bg: '#382B3B', color: '#D2ADD8' },
+      House: { rail: '#A7B96E', bg: '#313721', color: '#C8D58A' },
+      'Job Search': { rail: '#6BB4E1', bg: '#203545', color: '#94C9EA' },
+      Other: { rail: '#968E7C', bg: '#403A2F', color: '#C4BCAC' }
     }
   }
 };

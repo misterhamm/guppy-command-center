@@ -3,9 +3,10 @@ import { useStore } from '../../state/store.jsx';
 import TaskCard from './TaskCard.jsx';
 import MobileScroll from './MobileScroll.jsx';
 import { todoGroups, taskCounts, TODO_EMPTY_LINES } from '../../lib/selectors.js';
+import { normalizeLifeArea } from '../../lib/logic.js';
 
 export default function MobileTodo() {
-  const { tasks, todayISO, P } = useStore();
+  const { tasks, todayISO, P, projectsEnabled, lifeAreas } = useStore();
   const [filter, setFilter] = useState('all');
   const [showCompleted, setShowCompleted] = useState(false);
 
@@ -16,8 +17,12 @@ export default function MobileTodo() {
     { key: 'all', label: 'All Active · ' + open.length },
     { key: 'today', label: 'Today · ' + tdCount },
     { key: 'overdue', label: 'Overdue · ' + odCount },
-    { key: 'work', label: 'Work · ' + open.filter(t => !t.personal).length },
-    { key: 'personal', label: 'Personal · ' + open.filter(t => t.personal).length }
+    ...(projectsEnabled
+      ? [
+        { key: 'work', label: 'Work - ' + open.filter(t => !t.personal).length },
+        { key: 'personal', label: 'Personal - ' + open.filter(t => t.personal).length }
+      ]
+      : lifeAreas.map(area => ({ key: 'area:' + area, label: area + ' - ' + open.filter(t => normalizeLifeArea(t.area) === area).length })))
   ];
 
   return (

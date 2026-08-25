@@ -1,6 +1,6 @@
 # Guppy Command Center
 
-A private, authenticated personal efficiency dashboard for Chris (BizStream BA): a fast visual command center over tasks, projects, and calendar, with the Guppy assistant (a Hermes agent) available but non-primary.
+A private, authenticated personal command center for Chris: a fast visual dashboard over tasks, calendar, life areas, and the Guppy assistant.
 
 Built from the design handoff in [`design_handoff_command_center/`](design_handoff_command_center/README.md) — see `design-brief.md` there for the product spec.
 
@@ -33,8 +33,8 @@ Open http://localhost:5173.
 
 | Source | Adapter | Wire-up |
 | --- | --- | --- |
-| Notion (tasks + projects) | `server/sources/notion.js` | Set `NOTION_TOKEN` + DB ids; normalize "Master To Do" and "Project Check-ins" into the shapes in `mockData.js`. Notion schema changes needed first: add `Client` + `Projects` relations to Master To Do; ensure `BizStream` exists as a client. |
-| Google Calendar (work cal, read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
+| Notion (tasks + projects) | `server/sources/notion.js` | Set `NOTION_TOKEN` + DB ids; normalize "Master To Do" and "Project Check-ins" into the shapes in `mockData.js`. Personal-mode fields such as Area, Energy, Estimate, and Context are optional and discovered at runtime. |
+| Google Calendar (read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
 | Guppy / Hermes chat | `server/sources/guppy.js` | Set `GUPPY_API_URL` (+ `GUPPY_API_KEY`). Inspect the Hermes server's conversation endpoint and proxy to it, flagging messages as coming from the dashboard. Until then the route returns deterministic canned replies flagged `source: 'mock'`. |
 
 Each route automatically switches from mock to the real adapter once its env vars are set — no client changes needed.

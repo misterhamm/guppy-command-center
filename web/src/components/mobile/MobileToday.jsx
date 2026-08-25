@@ -4,16 +4,18 @@ import { useMob } from './MobileApp.jsx';
 import TaskCard from './TaskCard.jsx';
 import ReorderList from './ReorderList.jsx';
 import MobileScroll from './MobileScroll.jsx';
-import { todayGroups } from '../../lib/selectors.js';
+import { lifeAreaSummaries, nextGoodMove, todayGroups } from '../../lib/selectors.js';
 import { todayEvents, currentAndNext, dayViews } from '../../lib/calendar.js';
 import { projectView } from '../../lib/enrich.js';
 import { minLabel } from '../../lib/dates.js';
 
 export default function MobileToday() {
   const { tasks, calendar, orderedProjects, projects, todayISO, nowMin, P, setView, logoFor, projectsEnabled } = useStore();
-  const { push, reorderMode, setReorderMode } = useMob();
+  const { push, openTaskSheet, reorderMode, setReorderMode } = useMob();
 
   const groups = todayGroups(tasks, todayISO);
+  const areas = lifeAreaSummaries(tasks, todayISO);
+  const nextMove = nextGoodMove(tasks, todayISO);
   const evs = todayEvents(calendar, todayISO);
   const { current, next } = currentAndNext(evs, nowMin);
   const stripDay = dayViews([{ iso: todayISO, events: evs }], todayISO, nowMin, P)[0];
@@ -44,6 +46,27 @@ export default function MobileToday() {
         <span style={{ width: 7, height: 7, borderRadius: 99, background: 'var(--green)', flex: 'none' }} />
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nowTitle}</span>
         <span style={{ fontSize: 11.5, color: 'var(--muted)', flex: 'none', marginLeft: 'auto' }}>{nowSub}{(current || next) ? ' ›' : ''}</span>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '10px 0 7px' }}>
+        <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink)' }}>Life Areas</span>
+        <span style={{ fontSize: 11.5, color: 'var(--muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nextMove ? 'next: ' + nextMove.name : 'clear'}</span>
+      </div>
+      <div className="mobile-scroll-x" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px 10px', padding: '0 16px 4px' }}>
+        {areas.map(a => {
+          const st = P.AREA[a.area] || { rail: P.faint, bg: P.panel, color: P.soft };
+          const hot = a.attention > 0;
+          return (
+            <div key={a.area} onClick={() => { if (a.next) openTaskSheet(a.next.id); }} tabIndex={0} style={{ flex: 'none', width: 148, minHeight: 92, background: 'var(--card)', border: '1px solid var(--line)', borderTop: '3px solid ' + st.rail, borderRadius: 12, padding: '10px 11px', cursor: a.next ? 'pointer' : 'default' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                <span style={{ fontSize: 13, fontWeight: 800, color: st.color, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.area}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 10.5, fontWeight: 800, color: hot ? P.red : st.color, background: hot ? P.redSoft : st.bg, padding: '1px 6px', borderRadius: 99 }}>{hot ? a.attention + ' now' : a.openCount}</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 6 }}>{a.overdue ? a.overdue + ' overdue' : a.dueToday ? a.dueToday + ' due today' : a.dueThisWeek ? a.dueThisWeek + ' this week' : a.openCount ? a.openCount + ' open' : 'Clear'}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: a.next ? 'var(--ink)' : 'var(--muted)', marginTop: 5, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.next ? a.next.name : 'No open tasks'}</div>
+            </div>
+          );
+        })}
       </div>
 
       {groups.map(g => (

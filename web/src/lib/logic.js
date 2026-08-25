@@ -43,11 +43,21 @@ export function reconcileRadarOrder(savedOrder, projects, todayISO) {
   return order;
 }
 
-export const PRIORITIES = ['ASAP', 'High', 'Now', 'Soon', 'Someday'];
+export const PRIORITIES = ['ASAP', 'High', 'Now', 'Medium', 'Soon', 'Someday'];
 export const STATUSES = ['Not Started', 'In Progress', 'Waiting', 'Done', 'Cancelled'];
 export const URGENT_PRIORITIES = ['ASAP', 'HIGH', 'NOW'];
+export const LIFE_AREAS = ['Kids', 'Johanna', 'House', 'Job Search', 'Other'];
+export const ENERGY_LEVELS = ['Low', 'Medium', 'Deep'];
+export const ESTIMATES = ['5m', '15m', '30m', '60m+'];
+export const CONTEXTS = ['Home', 'Computer', 'Phone', 'Errand'];
 
 export function titleCase(x) { return x ? x.charAt(0) + x.slice(1).toLowerCase() : x; }
+
+export function normalizeLifeArea(value) {
+  const clean = String(value || '').trim();
+  const hit = LIFE_AREAS.find(a => a.toLowerCase() === clean.toLowerCase());
+  return hit || 'Other';
+}
 
 // Client → projects map derived from the non-complete project list (plus any
 // clients referenced only by tasks).
@@ -65,7 +75,7 @@ export function clientsMap(projects, tasks) {
 
 // ---- Deterministic natural-language capture (plain parser, no LLM) ----
 const DOW = { sun: 0, mon: 1, tue: 2, tues: 2, wed: 3, thu: 4, thur: 4, thurs: 4, fri: 5, sat: 6 };
-const PRIO_WORDS = { asap: 'ASAP', high: 'High', now: 'Now', soon: 'Soon', someday: 'Someday' };
+const PRIO_WORDS = { asap: 'ASAP', high: 'High', now: 'Now', medium: 'Medium', med: 'Medium', soon: 'Soon', someday: 'Someday' };
 
 export function parseQuickAdd(text, clients, todayISO, aliases = {}) {
   const out = { client: '', project: '', dueISO: '', priority: '', detected: [] };

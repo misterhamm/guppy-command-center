@@ -4,11 +4,13 @@
 
 import { dueMeta, timeRange } from './dates.js';
 import { concernDot } from './themes.js';
-import { isStale, staleDays, JOIN_URLS } from './logic.js';
+import { isStale, staleDays, JOIN_URLS, normalizeLifeArea } from './logic.js';
 
 export function taskView(t, P, todayISO) {
   const pr = P.PR[t.priority] || P.PR.SOON;
   const dm = dueMeta(t.dueISO, todayISO);
+  const area = normalizeLifeArea(t.area);
+  const areaStyle = (P.AREA && P.AREA[area]) || { bg: P.panel, color: P.soft, rail: P.faint };
   return {
     check: t.done ? '✓' : '',
     boxBg: t.done ? P.green : P.boxBg,
@@ -22,6 +24,10 @@ export function taskView(t, P, todayISO) {
     clientChip: t.personal ? 'Personal' : t.client,
     clientChipBg: t.personal ? P.lavBg : P.panel,
     clientChipColor: t.personal ? P.lavText : P.soft,
+    area,
+    areaChipBg: areaStyle.bg,
+    areaChipColor: areaStyle.color,
+    areaRail: areaStyle.rail,
     projChipColor: P.green, projChipBg: P.greenSoft
   };
 }

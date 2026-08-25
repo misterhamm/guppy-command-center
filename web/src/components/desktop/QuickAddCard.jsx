@@ -1,6 +1,7 @@
 import React from 'react';
 import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
+import { PRIORITIES } from '../../lib/logic.js';
 
 function Menu({ open, options, current, onPick, minWidth = 170, right }) {
   if (!open) return null;
@@ -16,7 +17,7 @@ function Menu({ open, options, current, onPick, minWidth = 170, right }) {
 // Full Quick Add (Today) and the compact To-do variant.
 export default function QuickAddCard({ variant = 'today' }) {
   const store = useStore();
-  const { qa, qaSet, qaAdd, effectiveQa, clients, todayISO, tomorrowISO, nextMonISO, P, projectsEnabled } = store;
+  const { qa, qaSet, qaAdd, effectiveQa, clients, todayISO, tomorrowISO, nextMonISO, P, projectsEnabled, lifeAreas } = store;
   const { menu, setMenu, qaOpen, setQaOpen, setTodoQaOpen } = useDesk();
   const eff = effectiveQa();
   const isWork = projectsEnabled && qa.category === 'Work';
@@ -49,6 +50,16 @@ export default function QuickAddCard({ variant = 'today' }) {
     </div>
   );
 
+  const areaPicker = (right) => (
+    <div style={{ position: 'relative' }}>
+      <div onClick={e => { e.stopPropagation(); setMenu(m => (m === 'qaArea' ? null : 'qaArea')); }} tabIndex={0} style={{ border: '1px solid var(--line2)', borderRadius: 8, padding: '7px 10px', fontSize: 12.5, display: 'flex', gap: 6, alignItems: 'center', background: 'var(--card)', cursor: 'pointer' }}>
+        {!right && <span style={{ color: 'var(--muted)', fontWeight: 600 }}>Area</span>}
+        <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{eff.area} v</span>
+      </div>
+      <Menu open={menu === 'qaArea'} options={lifeAreas} current={eff.area} right={right} minWidth={140} onPick={area => { qaSet({ area }); setMenu(null); }} />
+    </div>
+  );
+
   if (variant === 'todo') {
     return (
       <div style={{ background: 'var(--card)', border: '1.5px solid var(--green)', borderRadius: 10, padding: '10px 12px', marginBottom: 14 }} onClick={e => e.stopPropagation()}>
@@ -62,6 +73,7 @@ export default function QuickAddCard({ variant = 'today' }) {
             data-cc-qa="1"
             style={{ flex: 1, fontSize: 13.5, color: 'var(--ink)', border: 'none', outline: 'none', padding: '6px 4px', background: 'transparent' }}
           />
+          {areaPicker(true)}
           {isWork && clientPicker(true)}
           <div onClick={submit} tabIndex={0} className="hover-green-bg" style={{ flex: 'none', background: 'var(--green)', color: '#fff', fontWeight: 700, fontSize: 13, padding: '8px 16px', borderRadius: 8, cursor: 'pointer' }}>Add</div>
         </div>
@@ -101,6 +113,7 @@ export default function QuickAddCard({ variant = 'today' }) {
                 </div>
               </>
             )}
+            {areaPicker(false)}
             <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
               {dueOpts.map(o => {
                 const active = eff.dueISO === o.iso;
@@ -121,7 +134,7 @@ export default function QuickAddCard({ variant = 'today' }) {
                 <span style={{ color: 'var(--muted)', fontWeight: 600 }}>Priority</span>
                 <span style={{ fontWeight: 700, color: 'var(--ink)' }}>{eff.priority} ▾</span>
               </div>
-              <Menu open={menu === 'qaPriority'} options={['ASAP', 'High', 'Now', 'Soon', 'Someday']} current={eff.priority} minWidth={120} onPick={p => { qaSet({ priority: p }); setMenu(null); }} />
+              <Menu open={menu === 'qaPriority'} options={PRIORITIES} current={eff.priority} minWidth={120} onPick={p => { qaSet({ priority: p }); setMenu(null); }} />
             </div>
             <div onClick={e => { e.stopPropagation(); qaSet({ noteOpen: !qa.noteOpen }); }} tabIndex={0} className="hover-text-green" style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--muted)', padding: '7px 8px', cursor: 'pointer', borderRadius: 6 }}>{qa.noteOpen ? '– Hide note' : '+ Add note'}</div>
           </div>

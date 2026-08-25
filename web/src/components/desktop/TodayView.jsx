@@ -4,7 +4,7 @@ import { useDesk } from './DesktopApp.jsx';
 import QuickAddCard from './QuickAddCard.jsx';
 import TaskRow from './TaskRow.jsx';
 import RadarGrid from './RadarGrid.jsx';
-import { todayGroups, taskCounts } from '../../lib/selectors.js';
+import { lifeAreaSummaries, nextGoodMove, todayGroups, taskCounts } from '../../lib/selectors.js';
 import { todayEvents, currentAndNext, dayViews } from '../../lib/calendar.js';
 import { minLabel, dIso } from '../../lib/dates.js';
 
@@ -15,9 +15,11 @@ function sweptToday() {
 export default function TodayView() {
   const store = useStore();
   const { tasks, projects, calendar, todayISO, nowMin, tomorrowISO, nextMonISO, P, setView, showToast, snoozeTask, projectsEnabled } = store;
-  const { setEvId, setMenu, listIdsRef } = useDesk();
+  const { setEvId, setMenu, listIdsRef, openDrawer } = useDesk();
 
   const groups = todayGroups(tasks, todayISO);
+  const areas = lifeAreaSummaries(tasks, todayISO);
+  const nextMove = nextGoodMove(tasks, todayISO);
   const { odCount, tdCount, attention } = (() => { const c = taskCounts(tasks, todayISO); return { ...c, attention: c.attention }; })();
   const evs = todayEvents(calendar, todayISO);
   const { current, next } = currentAndNext(evs, nowMin);
@@ -52,6 +54,28 @@ export default function TodayView() {
       </div>
 
       <QuickAddCard variant="today" />
+
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
+        <div style={{ fontSize: 15, fontWeight: 800 }}>Life Areas</div>
+        <div style={{ fontSize: 12, color: 'var(--muted)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nextMove ? 'Next good move: ' + nextMove.name : 'Everything is clear'}</div>
+        <div onClick={() => setView('todo')} tabIndex={0} style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: 'var(--green)', cursor: 'pointer' }}>Open To-do -&gt;</div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(148px, 1fr))', gap: 10, marginBottom: 18 }}>
+        {areas.map(a => {
+          const st = P.AREA[a.area] || { rail: P.faint, bg: P.panel, color: P.soft };
+          const hot = a.attention > 0;
+          return (
+            <div key={a.area} onClick={() => { if (a.next) openDrawer(a.next.id); }} tabIndex={0} className={a.next ? 'hover-row' : ''} style={{ background: 'var(--card)', border: '1px solid var(--line)', borderTop: '3px solid ' + st.rail, borderRadius: 10, padding: '10px 12px', minHeight: 112, cursor: a.next ? 'pointer' : 'default' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 13.5, fontWeight: 800, color: st.color, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.area}</span>
+                <span style={{ marginLeft: 'auto', fontSize: 10.5, fontWeight: 800, color: hot ? P.red : st.color, background: hot ? P.redSoft : st.bg, padding: '2px 7px', borderRadius: 99 }}>{hot ? a.attention + ' now' : a.openCount + ' open'}</span>
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--muted)', marginTop: 7 }}>{a.overdue ? a.overdue + ' overdue' : a.dueToday ? a.dueToday + ' due today' : a.dueThisWeek ? a.dueThisWeek + ' this week' : a.openCount ? a.openCount + ' open' : 'Clear'}</div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: a.next ? 'var(--ink)' : 'var(--muted)', marginTop: 8, lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.next ? a.next.name : 'No open tasks'}</div>
+            </div>
+          );
+        })}
+      </div>
 
       {sweepOn && (
         <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderLeft: '4px solid var(--amber)', borderRadius: 10, padding: '12px 16px', marginBottom: 14 }}>

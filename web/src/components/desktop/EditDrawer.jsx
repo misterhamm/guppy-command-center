@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
 import { dueMeta, fmtShort } from '../../lib/dates.js';
-import { PRIORITIES, STATUSES, NOTION_URL, titleCase } from '../../lib/logic.js';
+import { PRIORITIES, STATUSES, NOTION_URL, titleCase, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../../lib/logic.js';
 
 function Field({ label, children }) {
   return (
@@ -39,6 +39,11 @@ export default function EditDrawer() {
   const set = patch => setDrawerTask(cur => ({ ...cur, ...patch }));
   const dm = dueMeta(d.dueISO, todayISO);
   const cat = d.personal ? 'Personal' : 'Work';
+  const area = normalizeLifeArea(d.area);
+  const context = Array.isArray(d.context) ? d.context : (d.context ? [d.context] : []);
+  const toggleContext = value => {
+    set({ context: context.includes(value) ? context.filter(x => x !== value) : [...context, value] });
+  };
 
   const save = async () => {
     if (sync === 'saving') return;
@@ -93,12 +98,32 @@ export default function EditDrawer() {
             )}
           />
         </Field>
+        <Field label="AREA">
+          <Select id="drArea" value={area} options={LIFE_AREAS.map(a => ({ label: a, active: a === area }))} onPick={o => set({ area: o.label })} />
+        </Field>
+        <Field label="ENERGY">
+          <Select id="drEnergy" value={d.energy || 'None'} options={['None', ...ENERGY_LEVELS].map(e => ({ label: e, active: e === (d.energy || 'None') }))} onPick={o => set({ energy: o.label === 'None' ? '' : o.label })} />
+        </Field>
+        <Field label="ESTIMATE">
+          <Select id="drEstimate" value={d.estimate || 'None'} options={['None', ...ESTIMATES].map(e => ({ label: e, active: e === (d.estimate || 'None') }))} onPick={o => set({ estimate: o.label === 'None' ? '' : o.label })} />
+        </Field>
         {projectsEnabled && (
           <Field label="CATEGORY">
             <Select id="drCategory" value={cat} options={['Work', 'Personal'].map(c => ({ label: c, active: c === cat }))} onPick={o => set({ personal: o.label === 'Personal' })} />
           </Field>
         )}
       </div>
+
+      <Field label="CONTEXT">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+          {CONTEXTS.map(c => {
+            const active = context.includes(c);
+            return (
+              <span key={c} onClick={() => toggleContext(c)} tabIndex={0} style={{ fontSize: 12, fontWeight: 700, color: active ? '#fff' : 'var(--soft)', background: active ? P.green : 'var(--card)', border: '1px solid ' + (active ? P.green : 'var(--line2)'), borderRadius: 99, padding: '6px 10px', cursor: 'pointer' }}>{c}</span>
+            );
+          })}
+        </div>
+      </Field>
 
       {projectsEnabled && !d.personal && (
         <>

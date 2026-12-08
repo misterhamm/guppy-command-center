@@ -3,8 +3,8 @@ import session from 'express-session';
 import sessionFileStore from 'session-file-store';
 import bcrypt from 'bcryptjs';
 import { rateLimit } from 'express-rate-limit';
-import { readFileSync, mkdirSync } from 'node:fs';
-import { createHash } from 'node:crypto';
+import { readFileSync, mkdirSync, openSync, writeFileSync, fsyncSync, closeSync, renameSync, unlinkSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
 
 const FileStore = sessionFileStore(session);
 const SESSION_MS = 12 * 60 * 60 * 1000;
@@ -21,12 +21,39 @@ export function loadAuthConfig(file = process.env.CC_AUTH_FILE || '/etc/guppy-co
   return config;
 }
 
-export function createAuth(config, { store, secure = true, sessionMs = SESSION_MS, rememberMs = REMEMBER_MS, loginLimit = 10 } = {}) {
+// Atomic replacement prevents a partial write from locking the owner out.
+export function savePasswordHash(file, passwordHash, expectedHash) {
+  const current = loadAuthConfig(file);
+  if (current.passwordHash !== expectedHash) throw new Error('Credentials changed; reload before trying again');
+  if (!/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(passwordHash)) throw new Error('Invalid password hash');
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  let fd;
+  try {
+    fd = openSync(temporary, 'wx', 0o600);
+    writeFileSync(fd, JSON.stringify({ ...current, passwordHash }) + '\n');
+    fsyncSync(fd);
+    closeSync(fd);
+    fd = undefined;
+    renameSync(temporary, file);
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+    try { unlinkSync(temporary); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
+}
+
+export function createFileAuth(file = process.env.CC_AUTH_FILE || '/etc/guppy-command-center/auth.json', options = {}) {
+  return createAuth(loadAuthConfig(file), { ...options, persistPasswordHash: (hash, expected) => savePasswordHash(file, hash, expected) });
+}
+
+export function createAuth(config, { store, secure = true, sessionMs = SESSION_MS, rememberMs = REMEMBER_MS, loginLimit = 10, passwordLimit = 5, persistPasswordHash } = {}) {
   const router = Router();
   const cookieName = secure ? '__Host-cc_session' : 'cc_session';
   const cookieOptions = { httpOnly: true, secure, sameSite: 'strict', path: '/' };
   // Changing username or password invalidates all old sessions, even after restart.
-  const credentialVersion = createHash('sha256').update(config.username + '\0' + config.passwordHash).digest('hex');
+  config = { ...config };
+  const version = () => createHash('sha256').update(config.username + '\0' + config.passwordHash).digest('hex');
+  let credentialVersion = version();
+  let passwordChangeInProgress = false;
   if (!store) {
     const dir = process.env.CC_SESSION_DIR || '/var/lib/guppy-command-center/sessions';
     mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -66,10 +93,12 @@ export function createAuth(config, { store, secure = true, sessionMs = SESSION_M
         return res.status(400).json({ error: 'Enter a valid username and password' });
       }
       // Check the hash even for a wrong username to avoid a username timing oracle.
+      const loginVersion = credentialVersion;
       const valid = await bcrypt.compare(password, config.passwordHash);
-      if (!valid || username !== config.username) return res.status(401).json({ error: 'Incorrect username or password' });
+      if (!valid || username !== config.username || loginVersion !== credentialVersion) return res.status(401).json({ error: 'Incorrect username or password' });
       req.session.regenerate(error => {
         if (error) return next(error);
+        if (loginVersion !== credentialVersion) return res.status(401).json({ error: 'Credentials changed. Sign in again.' });
         req.session.user = { username: config.username };
         req.session.credentialVersion = credentialVersion;
         req.session.expiresAt = Date.now() + (remember ? rememberMs : sessionMs);
@@ -88,6 +117,39 @@ export function createAuth(config, { store, secure = true, sessionMs = SESSION_M
   router.use((req, res, next) => {
     if (!signedIn(req)) return res.status(401).json({ error: 'Sign in required' });
     next();
+  });
+  router.post('/auth/password', rateLimit({
+    windowMs: 15 * 60 * 1000, limit: passwordLimit, standardHeaders: 'draft-8', legacyHeaders: false,
+    message: { error: 'Too many password-change attempts. Try again in 15 minutes.' },
+  }), json({ limit: '4kb' }), async (req, res, next) => {
+    if (passwordChangeInProgress) return res.status(409).json({ error: 'A password change is in progress. Try again shortly.' });
+    passwordChangeInProgress = true;
+    try {
+      const { currentPassword, newPassword, confirmPassword } = req.body || {};
+      if (typeof currentPassword !== 'string' || !currentPassword || Buffer.byteLength(currentPassword) > 72 ||
+          typeof newPassword !== 'string' || [...newPassword].length < 15 || Buffer.byteLength(newPassword) > 72 ||
+          typeof confirmPassword !== 'string' || newPassword !== confirmPassword || newPassword === currentPassword) {
+        return res.status(400).json({ error: 'Use a different password with at least 15 characters (maximum 72 UTF-8 bytes), and make sure both new passwords match.' });
+      }
+      const oldHash = config.passwordHash;
+      if (!await bcrypt.compare(currentPassword, oldHash)) return res.status(403).json({ error: 'Current password is incorrect' });
+      const hash = await bcrypt.hash(newPassword, 12);
+      // Re-check after asynchronous hashing; a concurrent request must not revive
+      // a session or overwrite credentials verified against an older version.
+      if (!signedIn(req) || config.passwordHash !== oldHash) return res.status(401).json({ error: 'Sign in required' });
+      if (!persistPasswordHash) return res.status(503).json({ error: 'Password changes are unavailable' });
+      await persistPasswordHash(hash, oldHash);
+      config.passwordHash = hash;
+      credentialVersion = version();
+      res.clearCookie(cookieName, cookieOptions);
+      // Even if deleting this session fails, its old credential version can
+      // never authorize again. Persistence has already succeeded.
+      req.session.destroy(error => {
+        if (error) console.error('[auth] Unable to remove revoked session');
+        res.json({ ok: true });
+      });
+    } catch (error) { next(error); }
+    finally { passwordChangeInProgress = false; }
   });
   return router;
 }

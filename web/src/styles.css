@@ -54,6 +54,16 @@ input,select,textarea,button{font-family:'Figtree',system-ui,sans-serif}
 .auth-submit:disabled,.sign-out:disabled{opacity:.65;cursor:wait}
 .login-error{padding:11px 13px;border-radius:8px;background:var(--red-soft);color:var(--red);font-size:13px;line-height:1.45;margin:0 0 16px}
 .login-footnote{font-size:12px;line-height:1.5;color:var(--muted);margin:20px 0 0;text-align:center}
+.login-success{padding:11px 13px;border-radius:8px;background:var(--green-soft);color:var(--green);font-size:13px;line-height:1.5;margin:0 0 16px}
+.password-dialog{margin:auto;color:var(--ink);width:calc(100% - 32px);max-width:460px;max-height:calc(100dvh - 32px);overflow:auto}
+.password-dialog::backdrop{background:rgba(0,0,0,.55)}
+.password-dialog h2{font-size:25px;line-height:1.2;letter-spacing:-.02em;margin:0 0 12px}
+.password-dialog .login-intro{margin-bottom:20px}
+.password-field{margin-bottom:18px}
+.password-actions{display:flex;gap:10px;align-items:stretch}
+.password-actions .sign-out{flex:none;padding-inline:18px}
+.mobile-account-actions{display:flex;justify-content:flex-end;flex-basis:100%;margin-top:-4px}
+.mobile-account-actions .sign-out{min-height:32px;background:transparent;border-color:transparent;padding-block:4px}
 .login-private{font-size:11px;color:var(--muted);margin:20px 0 0;text-align:center}
 .sign-out{font-size:12px;font-weight:600;color:var(--soft);border:1px solid var(--line2);border-radius:7px;min-height:44px;padding:6px 12px;text-align:center;background:var(--card);cursor:pointer}
 .sign-out:hover{border-color:var(--green);color:var(--green)}

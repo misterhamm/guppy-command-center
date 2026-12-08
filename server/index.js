@@ -12,13 +12,13 @@ import * as notion from './sources/notion.js';
 import * as gcal from './sources/gcal.js';
 import * as gmail from './sources/gmail.js';
 import * as guppy from './sources/guppy.js';
-import { createAuth, loadAuthConfig } from './auth.js';
+import { createFileAuth } from './auth.js';
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 'loopback'); // only the local Caddy proxy is trusted
 app.get('/healthz', (_req, res) => res.json({ ok: true })); // loopback deploy probe, no integration details
-app.use('/api', createAuth(loadAuthConfig(), { secure: process.env.CC_INSECURE_LOCAL !== 'true' }));
+app.use('/api', createFileAuth(undefined, { secure: process.env.CC_INSECURE_LOCAL !== 'true' }));
 app.use(express.json({ limit: '8mb' })); // logo uploads arrive as base64 data URLs
 
 // Short TTL cache so the client's 2–5 min polling (and StrictMode double

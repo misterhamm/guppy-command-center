@@ -7,7 +7,7 @@ import MobileCalendar from './MobileCalendar.jsx';
 import Sheets from './Sheets.jsx';
 import { taskCounts } from '../../lib/selectors.js';
 import { fmtShort, dIso } from '../../lib/dates.js';
-import { SignOutButton } from '../../state/auth.jsx';
+import { SignOutButton, ChangePasswordButton } from '../../state/auth.jsx';
 
 const MobCtx = createContext(null);
 export const useMob = () => useContext(MobCtx);
@@ -85,6 +85,9 @@ export default function MobileApp() {
           <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--muted)', fontWeight: 600, lineHeight: 1.4 }}>{subs[view]}</div>
             <SignOutButton compact />
+          </div>
+          <div className="mobile-account-actions">
+            <ChangePasswordButton compact />
           </div>
         </div>
 

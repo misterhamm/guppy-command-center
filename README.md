@@ -56,6 +56,8 @@ Production: https://dashboard.misterhamm.com, served by Caddy with the Node API 
 - `POST /api/auth/login`: `{ username, password, remember: boolean }`
 - `GET /api/auth/session`: `{ user: { username }, expiresAt }`, or HTTP 401
 - `POST /api/auth/logout`: revokes the session and clears its cookie
+- `POST /api/auth/password`: authenticated `{ currentPassword, newPassword, confirmPassword }`. Verifies the current password, requires a different matching new password of at least 15 Unicode characters and at most 72 UTF-8 bytes (bcrypt's input limit). Limited to 5 attempts per IP per 15 minutes. On success, atomically replaces the hash with bcrypt cost 12, immediately invalidates all existing sessions, clears the cookie, and requires a new sign-in. No plaintext passwords are written to disk or browser storage.
+- **Change password** is available above Sign out in the desktop sidebar and beneath Sign out in the mobile header. The keyboard-accessible dialog supports cancel/Escape, password reveal, confirmation, and error feedback.
 - Default: browser-session cookie, with a maximum session lifetime of 12 hours. “Remember me” creates a persistent cookie with a 30-day absolute lifetime.
 - Production cookie: `__Host-cc_session`, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, no `Domain`. No passwords or bearer tokens are stored in browser storage.
 - Login is rate-limited to 10 failed attempts per IP per 15 minutes. All write requests require an exact matching `Origin`, including login and logout.
@@ -74,7 +76,7 @@ The API fails closed if auth configuration is missing or invalid. Keep the JSON 
 }
 ```
 
-- `CC_AUTH_FILE` defaults to `/etc/guppy-command-center/auth.json`.
+- `CC_AUTH_FILE` defaults to `/etc/guppy-command-center/auth.json`. Its parent directory must also be writable by the service user for atomic password-file replacement; keep the directory private (`0700`). Password changes through the UI take effect immediately and survive restarts.
 - `CC_SESSION_DIR` defaults to `/var/lib/guppy-command-center/sessions`. Session files persist across API restarts; the directory must be private (`0700`) and writable by the service user.
 - Preserve the session secret across deploys. Changing the secret, username, or password hash invalidates existing sessions. Restart the API after changing the auth file.
 - The initial migration reuses the existing dashboard username and bcrypt hash, without changing the password or reading plaintext credentials.
@@ -90,6 +92,6 @@ cd ../web && npm ci && npx playwright install chromium && npm run test:e2e
 npm run build
 ```
 
-Browser tests build to `web/.test-build`, run a dedicated loopback fixture on port 8799, and use test-only credentials and data. They never contact live Notion/Google or mutate production data. Tests cover desktop/mobile login, reload, logout, browser back, remember-me cookies, failed/network requests, session expiry, cross-tab logout, and login/session-check races. API tests additionally cover origin checks, rotation, absolute expiry, rate limiting, persistent sessions, and credential-change revocation.
+Browser tests build to `web/.test-build`, run a dedicated loopback fixture on port 8799, and use test-only credentials and data. They never contact live Notion/Google or mutate production data. Tests cover desktop/mobile login, reload, logout, browser back, remember-me cookies, failed/network requests, session expiry, cross-tab logout, and login/session-check races. API tests additionally cover origin checks, rotation, absolute expiry, rate limiting, persistent sessions, and credential-change revocation. Password-change tests cover current-password verification, confirmation, UTF-8 byte limits, all-session revocation, new/old login behavior, persistence through restart, file permissions, write failure, concurrent changes, desktop/mobile dialogs, focus restoration, cross-tab sign-out, and ambiguous network failures.
 
 Known dependency audit findings outside the auth additions: the Google client chain retains a moderate `gaxios`/`uuid` advisory; the existing Vite 5 development server has Vite/esbuild advisories requiring a major upgrade. No new auth dependency advisories were reported. The production frontend is a static build, not a Vite server.

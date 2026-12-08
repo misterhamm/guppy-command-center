@@ -30,6 +30,7 @@ export const api = {
   getSession: () => req('GET', '/auth/session'),
   login: (credentials) => req('POST', '/auth/login', credentials),
   logout: () => req('POST', '/auth/logout'),
+  changePassword: (passwords) => req('POST', '/auth/password', passwords),
   getTasks: () => req('GET', '/tasks'),
   createTask: (task) => req('POST', '/tasks', task),
   patchTask: (id, patch) => req('PATCH', '/tasks/' + encodeURIComponent(id), patch),

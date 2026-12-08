@@ -56,6 +56,9 @@ test('chat has a private, restart-persistent mapping and does not accept a clien
   assert.equal((await stat(directory)).mode & 0o777, 0o700);
   const saved = JSON.parse(await readFile(entry.file, 'utf8'));
   assert.equal(saved.sessionId, 'private-test-session');
+  const title = rpc.calls.find(call => call.method === 'session.create').params.title;
+  assert.equal(title, `Command Center ${saved.requestId}`); // Hermes titled create otherwise resumes an existing profile-wide title.
+  assert.notEqual(title, `Command Center ${service.entry('another-user').state.requestId}`);
   const resumed = new ChatService({ directory, rpcFactory: () => rpc });
   t.after(() => resumed.close());
   await resumed.snapshot('chris');

@@ -67,7 +67,7 @@ export class ChatService {
         await rpc.connect(); entry.rpc = rpc;
         const snapshot = entry.state.sessionId
           ? await rpc.call('session.resume', { session_id: entry.state.sessionId, display_projection: true })
-          : await rpc.call('session.create', { request_id: entry.state.requestId, source: 'gui', cwd: '/root', title: 'Command Center', follow_profile_config: true, client: { name: 'guppy-command-center', version: '1' } });
+          : await rpc.call('session.create', { request_id: entry.state.requestId, source: 'gui', cwd: '/root', title: `Command Center ${entry.state.requestId}`, follow_profile_config: true, client: { name: 'guppy-command-center', version: '1' } });
         entry.state.sessionId = snapshot.session_id; this.persist(entry); entry.generation = snapshot.execution_generation;
         entry.snapshot = snapshot;
         return entry;

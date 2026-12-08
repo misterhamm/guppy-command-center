@@ -50,7 +50,7 @@ export default function MobileApp() {
     todo: `${open.length} open tasks · synced ${syncedAgo ?? '–'}m ago`,
     projects: `${projects.length} non-complete · tap to view & edit`,
     calendar: 'Read-only · synced from Google',
-    email: 'Curated by scheduled triage · read-only'
+    email: 'Scheduled triage · check off handled items'
   };
 
   const navDefs = [

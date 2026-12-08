@@ -33,6 +33,7 @@ export const api = {
   changePassword: (passwords) => req('POST', '/auth/password', passwords),
   getTasks: () => req('GET', '/tasks'),
   getEmailReview: () => req('GET', '/email-review'),
+  completeEmailItem: id => req('POST', '/email-review/complete', { id }),
   createTask: (task) => req('POST', '/tasks', task),
   patchTask: (id, patch) => req('PATCH', '/tasks/' + encodeURIComponent(id), patch),
   deleteTask: (id) => req('DELETE', '/tasks/' + encodeURIComponent(id)),

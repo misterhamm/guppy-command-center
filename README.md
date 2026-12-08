@@ -62,7 +62,7 @@ Open the existing floating bubble on desktop, or tap the GUPPI portrait in the m
 - Reconnect resumes the same stored session, does not automatically resend user messages, and never substitutes a fabricated assistant answer. Only server transcript snapshots mark replies as completed. The UI shows the latest 200 user/assistant messages; earlier history remains in Hermes.
 - This first version is text chat, not voice/file upload, conversation switching, or an arbitrary Hermes administration/RPC endpoint.
 
-## Curated email review
+## Curated email review and check-off
 
 The Overview's **Important email** section (up to five items) and desktop/mobile
 **Email** tab share `GET /api/email-review`. The authenticated read-only adapter
@@ -82,13 +82,29 @@ to `/mail/?authuser=email-address`, preserving the original message fragment and
 source records. Google returns 404 for the old email-address path. This fixes the
 web URL; it does not promise native Gmail-app routing.
 
+Both email surfaces have a check-off button. `POST /api/email-review/complete`
+accepts only the existing item ID. Task-linked items mark that exact Notion task
+Done and independently read it back; already terminal tasks are not reopened or
+rewritten. Other curated items use the existing locked `pilot.py close --key`
+command and verify `queue[key].closed` from disk, so the scheduled triage also
+stops resurfacing them. Generic holds and unknown IDs cannot be checked off through
+this endpoint. No Gmail mark-read, archiving, sending or deletion occurs.
+
+Cards remain visible and disabled while saving, disappear from both views only
+after verified success, and show an inline retryable error on failure. Task cache
+invalidation and client mutation revisions keep old refreshes from resurrecting
+completed items. The write shares the existing login/origin guard. Tests use
+isolated queue files and fake Notion tasks; production verification never completes
+an arbitrary real obligation merely to test the button.
+
 The page shows the last completed scan time, unfinished-run and stale-review warnings,
 and explicit unavailable/empty states. Previously identified items are not claimed to
 be new or confirmed incomplete. Refresh/polling reads findings only; it never marks
 mail read, archives/dismisses messages, creates tasks, or changes triage schedules,
 classifications, state, or delivery. Sender metadata is shown only when available.
 
-Regression coverage: `server/email-review.test.js` and `web/tests/email.spec.js`.
+Regression coverage: `server/email-review.test.js`, `server/email-completion.test.js`,
+`web/tests/email.spec.js` and `web/tests/email-completion.spec.js`.
 Browser fixtures are isolated from live integrations; production verification should
 read the actual authenticated endpoint and both responsive layouts without mutating
 Gmail or Notion.

@@ -16,11 +16,17 @@ export function TaskGmailLinks({ task }) {
   return <GmailLinks sources={taskEmailSources(task, emailReview)} />;
 }
 function EmailCard({ item, onOpenTask }) {
+  const { completeEmail, emailCompleting, emailCompletionErrors } = useStore();
+  const busy = !!emailCompleting[item.id];
+  const error = emailCompletionErrors[item.id];
+  const action = item.task ? 'Mark to-do done' : 'Check off email';
   return <article className="email-card" data-email-id={item.id}>
     <div className="email-card-top">
+      <button type="button" className="email-check" disabled={busy} aria-label={`${action}: ${item.title}`} title={item.task ? 'Marks the linked Notion to-do Done. Gmail is unchanged.' : 'Closes this item in email triage. Gmail is unchanged.'} onClick={() => completeEmail(item)}>{busy ? '…' : '✓'}</button>
       <h3>{item.title}</h3>
       <span className={`email-bucket email-bucket-${item.bucket}`}>{EMAIL_GROUPS.find(([key]) => key === item.bucket)?.[1]}</span>
     </div>
+    {error && <div className="email-check-error" role="alert">{error}</div>}
     {item.sender && <div className="email-meta">From: {item.sender}</div>}
     <p>{item.reason || 'Selected by the scheduled email review.'}</p>
     <div className="email-meta">
@@ -43,10 +49,10 @@ export default function EmailSection({ overview = false, onOpenTask }) {
       {overview && <button type="button" className="email-text-button" onClick={() => setView('email')}>View all email →</button>}
     </div>
     <div className="email-review-meta">
-      From scheduled email triage · Read-only
+      From scheduled email triage · Check off handled items
       {reviewedAt && <> · Last reviewed <time dateTime={reviewedAt}>{localTime(reviewedAt)}</time></>}
     </div>
-    {!overview && <p className="email-explainer">One curated list from your scheduled triage, not another inbox. Action items link to existing to-dos. Retained marketing and unclassified holds are not treated as important.</p>}
+    {!overview && <p className="email-explainer">Check off an action to mark its linked to-do Done; check off other items to close them in triage. Gmail is not marked read or archived. Retained marketing and unclassified holds are not treated as important.</p>}
     {emailLoading && !emailReview && <p role="status">Loading email review…</p>}
     {emailError && <div className="email-warning" role="status">Email review unavailable. {emailReview ? 'Showing the last loaded findings; they may be out of date.' : 'This does not mean your inbox is clear.'} <button type="button" className="email-text-button" onClick={() => refresh({ silent: true })}>Retry email review</button></div>}
     {stale && <div className="email-warning" role="status">The last email review is over 36 hours old. Newer mail may not be reflected here.</div>}

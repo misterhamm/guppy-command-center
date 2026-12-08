@@ -12,6 +12,7 @@ import * as notion from './sources/notion.js';
 import * as gcal from './sources/gcal.js';
 import * as gmail from './sources/gmail.js';
 import { readEmailReview } from './sources/email-review.js';
+import { emailCompletionHandler } from './email-completion.js';
 import { createChatRouter } from './chat-router.js';
 import { createFileAuth } from './auth.js';
 
@@ -28,14 +29,21 @@ app.use(express.json({ limit: '8mb' })); // logo uploads arrive as base64 data U
 const CACHE_MS = 45000;
 const cache = new Map();
 const inFlight = new Map();
+const cacheRevision = new Map();
+function invalidate(key) {
+  cache.delete(key);
+  cacheRevision.set(key, (cacheRevision.get(key) || 0) + 1);
+  inFlight.delete(key);
+}
 async function cached(key, fn) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
   if (inFlight.has(key)) return inFlight.get(key);
+  const revision = cacheRevision.get(key) || 0;
   const pending = Promise.resolve().then(fn).then(value => {
-    cache.set(key, { at: Date.now(), value });
+    if ((cacheRevision.get(key) || 0) === revision) cache.set(key, { at: Date.now(), value });
     return value;
-  }).finally(() => { inFlight.delete(key); });
+  }).finally(() => { if (inFlight.get(key) === pending) inFlight.delete(key); });
   inFlight.set(key, pending);
   return pending;
 }
@@ -65,7 +73,7 @@ app.post('/api/tasks', async (req, res) => {
   const b = req.body || {};
   if (!b.name || typeof b.name !== 'string') return res.status(400).json({ error: 'name required' });
   if (notion.configured()) {
-    try { const task = await notion.createTask(b); cache.delete('tasks'); return res.json({ task, source: 'notion' }); }
+    try { const task = await notion.createTask(b); invalidate('tasks'); return res.json({ task, source: 'notion' }); }
     catch (e) { console.error('[notion] createTask failed:', e.message); return res.status(502).json({ error: String(e.message || e) }); }
   }
   const task = {
@@ -88,7 +96,7 @@ app.post('/api/tasks', async (req, res) => {
 
 app.patch('/api/tasks/:id', async (req, res) => {
   if (notion.configured()) {
-    try { const task = await notion.updateTask(req.params.id, req.body || {}); cache.delete('tasks'); return res.json({ task, source: 'notion' }); }
+    try { const task = await notion.updateTask(req.params.id, req.body || {}); invalidate('tasks'); return res.json({ task, source: 'notion' }); }
     catch (e) { console.error('[notion] updateTask failed:', e.message); return res.status(502).json({ error: String(e.message || e) }); }
   }
   const t = tasks.find(x => x.id === req.params.id);
@@ -108,7 +116,7 @@ const stripLogo = p => { const { logo, ...rest } = p; return rest; };
 const mockDeleted = new Map();
 app.delete('/api/tasks/:id', async (req, res) => {
   if (notion.configured()) {
-    try { await notion.setTaskArchived(req.params.id, true); cache.delete('tasks'); return res.json({ ok: true, source: 'notion' }); }
+    try { await notion.setTaskArchived(req.params.id, true); invalidate('tasks'); return res.json({ ok: true, source: 'notion' }); }
     catch (e) { console.error('[notion] archive failed:', e.message); return res.status(502).json({ error: String(e.message || e) }); }
   }
   const i = tasks.findIndex(x => x.id === req.params.id);
@@ -120,7 +128,7 @@ app.delete('/api/tasks/:id', async (req, res) => {
 
 app.post('/api/tasks/:id/restore', async (req, res) => {
   if (notion.configured()) {
-    try { await notion.setTaskArchived(req.params.id, false); cache.delete('tasks'); return res.json({ ok: true, source: 'notion' }); }
+    try { await notion.setTaskArchived(req.params.id, false); invalidate('tasks'); return res.json({ ok: true, source: 'notion' }); }
     catch (e) { console.error('[notion] restore failed:', e.message); return res.status(502).json({ error: String(e.message || e) }); }
   }
   const t = mockDeleted.get(req.params.id);
@@ -197,6 +205,9 @@ app.get('/api/email-review', async (_req, res) => {
     return res.status(503).json({ error: 'Email review is unavailable. This is not an inbox all-clear.' });
   }
 });
+
+// A user click completes the existing obligation, never the underlying mailbox.
+app.post('/api/email-review/complete', emailCompletionHandler({ available: notion.configured, invalidate: () => invalidate('tasks') }));
 
 // Gmail inbox — read-only, personal OAuth token.
 app.get('/api/gmail', async (_req, res) => {

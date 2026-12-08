@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { api } from '../api/client.js';
 import { useGuppyChat } from './guppy.js';
-import { visibleEmails } from '../lib/email.js';
+import { visibleEmails, isClosedTask } from '../lib/email.js';
 import { THEMES } from '../lib/themes.js';
 import { localTodayISO, nowMinutes, addDays, nextMonday, fmtShort, dueMeta, endOfWeekISO } from '../lib/dates.js';
 import { reconcileRadarOrder, clientsMap, parseQuickAdd, URGENT_PRIORITIES, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../lib/logic.js';
@@ -50,6 +50,10 @@ export function StoreProvider({ children }) {
   const [emailReview, setEmailReview] = useState(null);
   const [emailError, setEmailError] = useState(false);
   const [emailLoading, setEmailLoading] = useState(true);
+  const [emailCompleting, setEmailCompleting] = useState({});
+  const [emailCompletionErrors, setEmailCompletionErrors] = useState({});
+  const emailBusyRef = useRef(new Set());
+  const emailMutationRevision = useRef(0);
   const emailItems = useMemo(() => visibleEmails(emailReview, tasks), [emailReview, tasks]);
   const [projects, setProjects] = useState([]);
   const [calendar, setCalendar] = useState({ this: [], next: [] });
@@ -116,18 +120,22 @@ export function StoreProvider({ children }) {
   // ---- data fetch ----
   const refresh = useCallback(async ({ silent } = {}) => {
     let notionOk = true, gcalOk = true;
+    const emailRevision = emailMutationRevision.current;
     const [tRes, pRes, cRes, eRes] = await Promise.allSettled([
       api.getTasks(),
       PROJECTS_ENABLED ? api.getProjects() : Promise.resolve({ projects: [] }),
       api.getCalendar(),
       api.getEmailReview()
     ]);
-    if (eRes.status === 'fulfilled') { setEmailReview(eRes.value); setEmailError(false); }
-    else setEmailError(true);
+    const canApplyEmail = emailRevision === emailMutationRevision.current && emailBusyRef.current.size === 0;
+    if (canApplyEmail) {
+      if (eRes.status === 'fulfilled') { setEmailReview(eRes.value); setEmailError(false); }
+      else setEmailError(true);
+    }
     setEmailLoading(false);
     if (tRes.status === 'fulfilled') {
       // keep local optimistic flags (justDone, syncFailed) across polls
-      setTasks(prev => tRes.value.tasks.map(nt => {
+      setTasks(prev => !canApplyEmail ? prev : tRes.value.tasks.map(nt => {
         const old = prev.find(x => x.id === nt.id);
         return old ? { ...nt, justDone: old.justDone, syncFailed: old.syncFailed } : nt;
       }));
@@ -174,6 +182,30 @@ export function StoreProvider({ children }) {
   const patchLocal = useCallback((id, patch) => {
     setTasks(s => s.map(t => (t.id === id ? { ...t, ...patch } : t)));
   }, []);
+
+  // Do not hide an email obligation until the server verifies durable completion.
+  const completeEmail = useCallback(async item => {
+    if (emailBusyRef.current.has(item.id)) return false;
+    emailBusyRef.current.add(item.id);
+    emailMutationRevision.current++;
+    setEmailCompleting(prev => ({ ...prev, [item.id]: true }));
+    setEmailCompletionErrors(prev => ({ ...prev, [item.id]: '' }));
+    try {
+      const result = await api.completeEmailItem(item.id);
+      if (!result.ok || result.id !== item.id || result.kind !== (item.task ? 'task' : 'queue') || (item.task && (result.task?.id !== item.task.id || !isClosedTask(result.task)))) throw new Error('Completion was not confirmed. Please refresh before retrying.');
+      if (result.task) patchLocal(result.task.id, { ...result.task, justDone: false, syncFailed: false });
+      setEmailReview(prev => prev ? { ...prev, items: prev.items.filter(entry => entry.id !== item.id) } : prev);
+      showToast(result.kind === 'task' ? 'To-do completed' : 'Email checked off');
+      return true;
+    } catch (error) {
+      setEmailCompletionErrors(prev => ({ ...prev, [item.id]: error.message || 'Could not confirm check-off. Please try again.' }));
+      return false;
+    } finally {
+      emailMutationRevision.current++;
+      emailBusyRef.current.delete(item.id);
+      setEmailCompleting(prev => ({ ...prev, [item.id]: false }));
+    }
+  }, [patchLocal, showToast]);
 
   const writeTask = useCallback(async (id, patch) => {
     patchLocal(id, { ...patch, syncFailed: false });
@@ -418,6 +450,7 @@ export function StoreProvider({ children }) {
     view, setView,
     tasks, projects, orderedProjects, calendar, clients,
     emailReview, emailError, emailLoading, emailItems,
+    completeEmail, emailCompleting, emailCompletionErrors,
     todayISO, nowMin,
     tomorrowISO: addDays(todayISO, 1), nextMonISO: nextMonday(todayISO), nextWeekISO: addDays(todayISO, 7),
     fmtShort,

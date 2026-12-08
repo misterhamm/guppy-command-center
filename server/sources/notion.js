@@ -370,6 +370,13 @@ export async function createTask(body) {
   return normalizeTask(page, m, 999);
 }
 
+// Independent read-back for explicit completion; do not trust a PATCH response alone.
+export async function getTask(id) {
+  const m = await taskMap();
+  const page = await client().pages.retrieve({ page_id: id });
+  return { ...await normalizeTask(page, m, 999), archived: !!(page.archived || page.in_trash) };
+}
+
 export async function updateTask(id, patch) {
   const m = await taskMap();
   const properties = await buildTaskProperties(patch, m);

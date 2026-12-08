@@ -11,7 +11,7 @@ Built from the design handoff in [`design_handoff_command_center/`](design_hando
   - `GET /api/tasks` · `POST /api/tasks` · `PATCH /api/tasks/:id`
   - `GET /api/projects` (read-only)
   - `GET /api/calendar` (this week + next week, Mon–Fri)
-  - `POST /api/guppy/chat`
+  - `GET /api/guppy/chat` · `POST /api/guppy/chat` · `GET /api/guppy/events` (SSE) · `POST /api/guppy/stop` · `POST /api/guppy/respond`
   - `GET /api/health`
 - **`design_handoff_command_center/`** — the design reference (prototypes, screenshots, seed data). Not production code.
 
@@ -35,9 +35,9 @@ The deployed API selects configured adapters automatically. Unconfigured adapter
 | --- | --- | --- |
 | Notion (tasks + projects) | `server/sources/notion.js` | Set `NOTION_TOKEN` + DB ids; normalize "Master To Do" and "Project Check-ins" into the shapes in `mockData.js`. Personal-mode fields such as Area, Energy, Estimate, and Context are optional and discovered at runtime. |
 | Google Calendar (read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
-| Guppy / Hermes chat | `server/sources/guppy.js` | Set `GUPPY_API_URL` (+ `GUPPY_API_KEY`). Inspect the Hermes server's conversation endpoint and proxy to it, flagging messages as coming from the dashboard. Until then the route returns deterministic canned replies flagged `source: 'mock'`. |
+| GUPPI / Hermes chat | `server/hermes-rpc.js`, `server/chat-service.js` | Uses the existing default-profile Hermes native gateway over loopback, with single-use tickets obtained server-side through `hermes gateway attach --json`. Same configured agent, memory and tools; a dedicated Command Center conversation, separate from Telegram. No canned fallback. |
 
-Each route automatically switches from mock to the real adapter once its env vars are set — no client changes needed.
+Task/calendar routes select configured adapters automatically. Chat always requires the real local Hermes gateway and returns an explicit unavailable error if it cannot connect.
 
 ## Product rules ported from the handoff
 
@@ -48,6 +48,19 @@ Each route automatically switches from mock to the real adapter once its env var
 - `themes.js` — light/dark palettes (kept in sync with the CSS variables in `styles.css`)
 
 Client-side persisted state: `cc-theme`, `cc-radar-order`, `cc-sweep-done` (localStorage).
+
+## GUPPI chat
+
+Open the existing floating bubble on desktop, or tap the GUPPI portrait in the mobile header. Text replies stream live, conversations persist in Hermes across refreshes and Command Center API restarts, and all tabs share the same per-account conversation. The default Hermes profile supplies the agent, model, memories, skills, and integrations; this does not merge the Telegram transcript.
+
+- Requires Node 22+ (native WebSocket client) and a running compatible Hermes native gateway advertising `durable-admission-v1`. No additional Node dependencies, API key, public port, or Hermes configuration change is needed.
+- `CC_HERMES_CLI` optionally overrides the Hermes executable, which defaults to the installed VPS launcher `/usr/local/lib/hermes-agent/.hermes/bin/hermes`. The launcher discovers the current gateway port, so gateway restarts do not require hardcoding a port.
+- `CC_CHAT_DIR` defaults to `/var/lib/guppy-command-center/chat`. Private `0700` directory, `0600` per-account mappings store only the durable session/create-request IDs; messages live in Hermes, not localStorage. Preserve this directory across deploys. Browser requests never choose arbitrary Hermes session IDs.
+- A message includes a bounded, allowlisted context sidecar: current view, browser timezone, open-task count, and the selected task when available. Task labels are explicitly untrusted data; the agent still uses its integrations to retrieve current details. The clean user text remains the visible transcript.
+- Approval cards expose **Allow once** and **Deny**, never permanent permission. Clarification cards support choices and free-text answers. **Stop** interrupts the current execution generation. Native secret/sudo prompts and other unsupported UI interactions are refused rather than silently auto-approved.
+- All routes reuse the Command Center session and origin checks. SSE streams check the persistent login store before every event/heartbeat, including credential-version revocation; logging out/expiry removes private UI and closes its stream. Tool argument/result bodies and hidden reasoning are not forwarded into chat UI.
+- Reconnect resumes the same stored session, does not automatically resend user messages, and never substitutes a fabricated assistant answer. Only server transcript snapshots mark replies as completed. The UI shows the latest 200 user/assistant messages; earlier history remains in Hermes.
+- This first version is text chat, not voice/file upload, conversation switching, or an arbitrary Hermes administration/RPC endpoint.
 
 ## Authentication and deployment
 
@@ -93,5 +106,7 @@ npm run build
 ```
 
 Browser tests build to `web/.test-build`, run a dedicated loopback fixture on port 8799, and use test-only credentials and data. They never contact live Notion/Google or mutate production data. Tests cover desktop/mobile login, reload, logout, browser back, remember-me cookies, failed/network requests, session expiry, cross-tab logout, and login/session-check races. API tests additionally cover origin checks, rotation, absolute expiry, rate limiting, persistent sessions, and credential-change revocation. Password-change tests cover current-password verification, confirmation, UTF-8 byte limits, all-session revocation, new/old login behavior, persistence through restart, file permissions, write failure, concurrent changes, desktop/mobile dialogs, focus restoration, cross-tab sign-out, and ambiguous network failures.
+
+Chat unit/API tests use a fake RPC transport and browser tests use an explicitly isolated fixture. Separate live checks verify actual model streaming, tool execution, dashboard context, clarification answers, restart persistence, and the production HTTPS route.
 
 Known dependency audit findings outside the auth additions: the Google client chain retains a moderate `gaxios`/`uuid` advisory; the existing Vite 5 development server has Vite/esbuild advisories requiring a major upgrade. No new auth dependency advisories were reported. The production frontend is a static build, not a Vite server.

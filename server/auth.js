@@ -116,6 +116,8 @@ export function createAuth(config, { store, secure = true, sessionMs = SESSION_M
   });
   router.use((req, res, next) => {
     if (!signedIn(req)) return res.status(401).json({ error: 'Sign in required' });
+    // Long-lived streams must re-check the persistent store, not a stale request snapshot.
+    req.checkAuth = () => new Promise(resolve => store.get(req.sessionID, (error, saved) => resolve(!error && !!saved && signedIn({ session: saved }))));
     next();
   });
   router.post('/auth/password', rateLimit({

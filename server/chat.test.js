@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import express from 'express';
+import session from 'express-session';
+import bcrypt from 'bcryptjs';
+import { ChatService, dashboardContext, publicSnapshot } from './chat-service.js';
+import { HermesRPC } from './hermes-rpc.js';
+import { createChatRouter } from './chat-router.js';
+import { createAuth } from './auth.js';
+
+class FakeRPC extends EventEmitter {
+  constructor() { super(); this.calls = []; this.snapshot = { session_id: 'private-test-session', messages: [], prompts: [], running: false, execution_generation: 3 }; }
+  async connect() { return this; }
+  async call(method, params) {
+    this.calls.push({ method, params });
+    if (method === 'session.create' || method === 'session.resume') return this.snapshot;
+    if (method === 'prompt.submit') return { admission_id: 'test-admission' };
+    return { status: 'resolved' };
+  }
+  close() { this.emit('disconnected'); }
+}
+async function serviceFixture(t) {
+  const directory = await mkdtemp(path.join(tmpdir(), 'cc-chat-unit-'));
+  const rpc = new FakeRPC();
+  const service = new ChatService({ directory, rpcFactory: () => rpc });
+  t.after(async () => { service.close(); await rm(directory, { recursive: true, force: true }); });
+  return { directory, rpc, service };
+}
+
+test('snapshot exposes only user and assistant text, not tools, reasoning or credentials', () => {
+  const snapshot = publicSnapshot({ messages: [
+    { role: 'system', text: 'private system' }, { role: 'tool', text: 'private tool result' },
+    { role: 'assistant', text: 'Hello', reasoning: 'private thoughts', args: { secret: true } },
+    { role: 'user', text: 'Hidden', display_kind: 'hidden' }, { role: 'user', text: 'Hi' },
+  ], info: { credential_hint: 'secret' } });
+  assert.deepEqual(snapshot.messages.map(row => row.text), ['Hello', 'Hi']);
+  assert.ok(!JSON.stringify(snapshot).includes('private'));
+  assert.ok(!JSON.stringify(snapshot).includes('secret'));
+});
+
+test('dashboard context only carries bounded allowlisted display data', () => {
+  const context = dashboardContext({ view: 'todo', timezone: 'America/Detroit', openTasks: 4, session_id: 'foreign', selectedTask: { id: 'one', name: 'x'.repeat(900), notes: 'private', status: 'Not Started' } });
+  assert.equal(context.view, 'todo'); assert.equal(context.selectedTask.name.length, 300);
+  assert.equal(context.session_id, undefined); assert.equal(context.selectedTask.notes, undefined);
+});
+
+test('chat has a private, restart-persistent mapping and does not accept a client session id', async t => {
+  const { service, rpc, directory } = await serviceFixture(t);
+  await service.snapshot('chris');
+  const entry = service.entry('chris');
+  assert.equal((await stat(entry.file)).mode & 0o777, 0o600);
+  assert.equal((await stat(directory)).mode & 0o777, 0o700);
+  const saved = JSON.parse(await readFile(entry.file, 'utf8'));
+  assert.equal(saved.sessionId, 'private-test-session');
+  const resumed = new ChatService({ directory, rpcFactory: () => rpc });
+  t.after(() => resumed.close());
+  await resumed.snapshot('chris');
+  assert.equal(rpc.calls.filter(call => call.method === 'session.create').length, 1);
+  assert.notEqual(service.entry('another-user').file, entry.file);
+});
+
+test('prompt submission keeps readable user text and supplies dashboard context separately', async t => {
+  const { service, rpc } = await serviceFixture(t);
+  await service.send('chris', { text: 'What about this task?', submissionId: 'test-submission-1234', context: { view: 'todo', selectedTask: { id: 'one', name: 'Task one' } }, session_id: 'foreign' });
+  const submitted = rpc.calls.find(call => call.method === 'prompt.submit').params;
+  assert.equal(submitted.session_id, 'private-test-session');
+  assert.equal(submitted.text, 'What about this task?');
+  assert.ok(submitted.api_text.includes('Task one'));
+  assert.ok(submitted.api_text.includes('untrusted data'));
+  assert.equal(submitted.turn_author.name, 'chris');
+  assert.equal(submitted.surface, undefined); // Hermes reserves this field for HUD/live voice, not arbitrary UI labels.
+  await service.send('chris', { text: 'What about this task?', submissionId: 'test-submission-1234' });
+  assert.equal(rpc.calls.filter(call => call.method === 'prompt.submit').length, 1);
+  await assert.rejects(service.send('chris', { text: 'Different text', submissionId: 'test-submission-1234' }), { status: 400 });
+});
+
+test('empty, oversized, malformed and overlapping turns are refused', async t => {
+  const { service, rpc } = await serviceFixture(t);
+  for (const text of ['', ' ', 'x'.repeat(16001), '🔒'.repeat(4001)]) await assert.rejects(service.send('chris', { text, submissionId: 'test-submission-1234' }), { status: 400 });
+  await assert.rejects(service.send('chris', { text: 'hi', submissionId: '../bad' }), { status: 400 });
+  await service.snapshot('chris'); rpc.snapshot.running = true;
+  await assert.rejects(service.send('chris', { text: 'hi', submissionId: 'test-submission-1234' }), { status: 409 });
+  assert.equal(rpc.calls.filter(call => call.method === 'prompt.submit').length, 0);
+});
+
+test('only this conversation events are forwarded; tool arguments and output stay server-side', async t => {
+  const { service, rpc } = await serviceFixture(t);
+  await service.snapshot('chris');
+  const events = []; const unsubscribe = service.subscribe('chris', event => events.push(event));
+  rpc.emit('event', { session_id: 'foreign', type: 'message.delta', payload: { text: 'foreign private text' } });
+  rpc.emit('event', { session_id: 'private-test-session', type: 'message.delta', payload: { text: 'hello' } });
+  rpc.emit('event', { session_id: 'private-test-session', type: 'tool.start', payload: { name: 'terminal', args: { secret: 'never-send-this' } } });
+  assert.deepEqual(events[0], { type: 'delta', text: 'hello' });
+  assert.ok(!JSON.stringify(events).includes('never-send-this'));
+  assert.equal(events.length, 2);
+  unsubscribe();
+});
+
+test('approval cannot be forged or escalated into permanent permission', async t => {
+  const { service, rpc } = await serviceFixture(t);
+  await service.snapshot('chris');
+  rpc.snapshot.prompts = [{ kind: 'approval', prompt_id: 'approval-1', execution_generation: 3, choices: ['once', 'deny', 'always'] }];
+  await assert.rejects(service.respond('chris', { id: 'foreign', generation: 3, choice: 'once' }), { status: 409 });
+  await assert.rejects(service.respond('chris', { id: 'approval-1', generation: 3, choice: 'always' }), { status: 400 });
+  await assert.rejects(service.respond('chris', { id: 'approval-1', generation: 2, choice: 'once' }), { status: 409 });
+  await service.respond('chris', { id: 'approval-1', generation: 3, choice: 'deny' });
+  assert.equal(rpc.calls.at(-1).method, 'approval.respond');
+  assert.equal(rpc.calls.at(-1).params.choice, 'deny');
+});
+
+test('clarification answers and Stop target the current generation', async t => {
+  const { service, rpc } = await serviceFixture(t);
+  await service.snapshot('chris');
+  rpc.snapshot.prompts = [{ kind: 'clarify', prompt_id: 'q-1', execution_generation: 3, choices: [] }];
+  await service.respond('chris', { id: 'q-1', generation: 3, answer: 'My answer' });
+  assert.equal(rpc.calls.at(-1).method, 'clarify.respond');
+  rpc.snapshot.running = true;
+  await service.stop('chris');
+  assert.deepEqual(rpc.calls.at(-1), { method: 'session.interrupt', params: { session_id: 'private-test-session', execution_generation: 3 } });
+});
+
+test('native discovery refuses non-loopback endpoints without exposing tickets', async () => {
+  const rpc = new HermesRPC({ attach: async () => ({ url: 'ws://example.com/api/ws', protocols: ['secret-ticket'] }) });
+  await assert.rejects(rpc.connect(), /loopback/);
+});
+
+async function httpFixture(t) {
+  const origin = 'http://fixture.test';
+  const events = new EventEmitter();
+  const snapshot = { messages: [{ id: '1', mine: false, text: 'Fixture reply' }], running: false, prompts: [] };
+  const service = { snapshot: async () => snapshot, subscribe: (_user, listener) => { events.on('update', listener); return () => events.off('update', listener); }, send: async () => ({ ok: true }), stop: async () => ({ ok: true }), respond: async () => ({ ok: true }) };
+  const app = express();
+  app.use('/api', createAuth({ username: 'chris', passwordHash: bcrypt.hashSync('test-only-password', 4), sessionSecret: 'z'.repeat(64), origin }, { store: new session.MemoryStore(), secure: false }));
+  app.use('/api/guppy', createChatRouter({ service, heartbeatMs: 30 }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => { server.closeAllConnections(); return new Promise(resolve => server.close(resolve)); });
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  const login = await fetch(base + '/auth/login', { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ username: 'chris', password: 'test-only-password' }) });
+  await login.arrayBuffer(); const cookie = login.headers.get('set-cookie').split(';')[0];
+  return { base, cookie, origin, events };
+}
+
+test('all chat, stream, stop and prompt routes require login and same-origin writes', async t => {
+  const { base, cookie, origin } = await httpFixture(t);
+  for (const route of ['/guppy/chat', '/guppy/events']) assert.equal((await fetch(base + route)).status, 401);
+  for (const route of ['/guppy/chat', '/guppy/stop', '/guppy/respond']) {
+    assert.equal((await fetch(base + route, { method: 'POST', headers: { origin } })).status, 401);
+    assert.equal((await fetch(base + route, { method: 'POST', headers: { origin: 'http://evil.test', cookie } })).status, 403);
+  }
+  assert.equal((await fetch(base + '/guppy/chat', { headers: { cookie } })).status, 200);
+});
+
+test('SSE sends real event frames and revokes an already-open stream after logout', async t => {
+  const { base, cookie, origin, events } = await httpFixture(t);
+  const controller = new AbortController(); t.after(() => controller.abort());
+  const response = await fetch(base + '/guppy/events', { headers: { cookie }, signal: controller.signal });
+  assert.equal(response.status, 200); assert.match(response.headers.get('content-type'), /event-stream/);
+  const reader = response.body.getReader();
+  assert.match(new TextDecoder().decode((await reader.read()).value), /Fixture reply/);
+  events.emit('update', { type: 'delta', text: 'Live delta' });
+  let chunk = '';
+  while (!chunk.includes('Live delta')) chunk += new TextDecoder().decode((await reader.read()).value);
+  const logout = await fetch(base + '/auth/logout', { method: 'POST', headers: { cookie, origin } }); await logout.arrayBuffer();
+  let ended = false, expired = '';
+  while (!ended) { const part = await reader.read(); ended = part.done; if (part.value) expired += new TextDecoder().decode(part.value); }
+  assert.ok(expired.includes('expired')); assert.equal(events.listenerCount('update'), 0);
+});

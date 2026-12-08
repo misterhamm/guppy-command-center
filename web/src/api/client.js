@@ -42,5 +42,8 @@ export const api = {
   getCalendar: () => req('GET', '/calendar'),
   getLogos: () => req('GET', '/logos'),
   uploadLogo: (projectId, dataUrl) => req('POST', '/logos', { projectId, dataUrl }),
-  guppyChat: (messages) => req('POST', '/guppy/chat', { messages })
+  guppyHistory: () => req('GET', '/guppy/chat'),
+  guppySend: body => req('POST', '/guppy/chat', body),
+  guppyStop: () => req('POST', '/guppy/stop', {}),
+  guppyRespond: body => req('POST', '/guppy/respond', body)
 };

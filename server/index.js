@@ -5,13 +5,13 @@ import { fileURLToPath } from 'node:url';
 dotenv({ path: path.join(path.dirname(fileURLToPath(import.meta.url)), '.env') });
 
 import express from 'express';
-import { todayISO as tzTodayISO, TZ } from './tz.js';
+import { TZ } from './tz.js';
 import { buildEventMatcher } from './matcher.js';
 import { buildTasks, buildProjects, buildCalendar } from './mockData.js';
 import * as notion from './sources/notion.js';
 import * as gcal from './sources/gcal.js';
 import * as gmail from './sources/gmail.js';
-import * as guppy from './sources/guppy.js';
+import { createChatRouter } from './chat-router.js';
 import { createFileAuth } from './auth.js';
 
 const app = express();
@@ -19,6 +19,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 'loopback'); // only the local Caddy proxy is trusted
 app.get('/healthz', (_req, res) => res.json({ ok: true })); // loopback deploy probe, no integration details
 app.use('/api', createFileAuth(undefined, { secure: process.env.CC_INSECURE_LOCAL !== 'true' }));
+app.use('/api/guppy', createChatRouter());
 app.use(express.json({ limit: '8mb' })); // logo uploads arrive as base64 data URLs
 
 // Short TTL cache so the client's 2–5 min polling (and StrictMode double
@@ -44,7 +45,7 @@ const OPTIONAL_TASK_FIELDS = [
 ];
 const optionalTaskFields = body => Object.fromEntries(OPTIONAL_TASK_FIELDS.filter(k => k in body).map(k => [k, body[k]]));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, sources: { notion: notion.configured(), gcal: gcal.configured(), gmail: gmail.configured(), guppy: guppy.configured() } }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, sources: { notion: notion.configured(), gcal: gcal.configured(), gmail: gmail.configured(), guppy: 'native-gateway' } }));
 
 app.get('/api/tasks', async (_req, res) => {
   if (notion.configured()) {
@@ -312,34 +313,10 @@ app.post('/api/logos', async (req, res) => {
   res.json({ projectId, url: `${url}?v=${Date.now()}` });
 });
 
-// Deterministic canned replies (mirrors the prototype) until the Hermes/Guppy
-// endpoint is reachable — see sources/guppy.js.
-function cannedReply(text) {
-  const open = tasks.filter(t => !t.done);
-  const todayIso = tzTodayISO();
-  const od = open.filter(t => t.dueISO && t.dueISO < todayIso).length;
-  const td = open.filter(t => t.dueISO === todayIso).length;
-  const lower = (text || '').toLowerCase();
-  if (lower.includes('borax')) return 'Site Rebuild is Active — sitemap revisions are overdue to Dana, and the content model needs sign-off. You have a Borax content workshop on the calendar this week.';
-  if (lower.includes('week') || lower.includes('summar')) return `This week: ${od} overdue, ${td} due today, ${open.length} open tasks across ${projects.length} projects. Rates API is your only At Risk project — the vendor sandbox escalation is the big one.`;
-  if (lower.includes('note')) return 'Paste your meeting notes here and I’ll draft tasks with clients and due dates for you to confirm — nothing is saved until you approve each one.';
-  return `You’ve got ${od} overdue and ${td} due today. Biggest risk on the radar: Rates API (vendor sandbox down 8 days). Want the full rundown of any project?`;
-}
-
-app.post('/api/guppy/chat', async (req, res) => {
-  const messages = (req.body && req.body.messages) || [];
-  const last = messages.length ? messages[messages.length - 1].text : '';
-  if (guppy.configured()) {
-    try { return res.json(await guppy.chat(messages)); }
-    catch (e) { return res.status(502).json({ error: String(e.message || e) }); }
-  }
-  res.json({ reply: cannedReply(last), source: 'mock' });
-});
-
 const port = process.env.PORT || 8787;
 app.use((error, _req, res, _next) => {
   console.error('[api]', error.message);
   const status = error.status >= 400 && error.status < 500 ? error.status : 500;
   res.status(status).json({ error: status === 413 ? 'Request is too large' : status === 400 ? 'Invalid request' : 'Unable to complete request. Please try again.' });
 });
-app.listen(port, '127.0.0.1', () => console.log(`Command Center API listening on http://localhost:${port} (tz: ${TZ}, sources: notion=${notion.configured()}, gcal=${gcal.configured()}, guppy=${guppy.configured()})`));
+app.listen(port, '127.0.0.1', () => console.log(`Command Center API listening on http://localhost:${port} (tz: ${TZ}, sources: notion=${notion.configured()}, gcal=${gcal.configured()}, guppy=native-gateway)`));

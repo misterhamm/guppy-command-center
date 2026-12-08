@@ -79,9 +79,9 @@ export default function MobileApp() {
           </div>
           <div onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} tabIndex={0} title="Theme" style={{ width: 38, height: 38, borderRadius: 99, border: '1px solid var(--line2)', background: 'var(--card)', display: 'grid', placeItems: 'center', fontSize: 14, color: 'var(--soft)', cursor: 'pointer', flex: 'none' }}>{theme === 'dark' ? '☀' : '☾'}</div>
           <div onClick={cycleTextScale} tabIndex={0} title={'Text size · ' + Math.round(textScale * 100) + '%'} style={{ width: 38, height: 38, borderRadius: 99, border: '1px solid var(--line2)', background: 'var(--card)', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 800, color: 'var(--soft)', cursor: 'pointer', flex: 'none' }}>Aa</div>
-          <div onClick={() => push({ type: 'guppy' })} tabIndex={0} style={{ width: 38, height: 38, borderRadius: 99, overflow: 'hidden', flex: 'none', border: '2px solid var(--green)', cursor: 'pointer' }}>
-            <img src="/guppy.jpg" alt="Guppy" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 12%', display: 'block' }} />
-          </div>
+          <button type="button" aria-label="Open GUPPI chat" onClick={() => push({ type: 'guppy' })} style={{ padding: 0, width: 38, height: 38, borderRadius: 99, overflow: 'hidden', flex: 'none', border: '2px solid var(--green)', cursor: 'pointer' }}>
+            <img src="/guppy.jpg" alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: '50% 12%', display: 'block' }} />
+          </button>
           <div style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'var(--muted)', fontWeight: 600, lineHeight: 1.4 }}>{subs[view]}</div>
             <SignOutButton compact />

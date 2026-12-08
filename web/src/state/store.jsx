@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { api } from '../api/client.js';
+import { useGuppyChat } from './guppy.js';
 import { THEMES } from '../lib/themes.js';
 import { localTodayISO, nowMinutes, addDays, nextMonday, fmtShort, dueMeta, endOfWeekISO } from '../lib/dates.js';
 import { reconcileRadarOrder, clientsMap, parseQuickAdd, URGENT_PRIORITIES, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../lib/logic.js';
@@ -57,8 +58,7 @@ export function StoreProvider({ children }) {
   const [logos, setLogos] = useState({ clients: {}, projects: {} });
   const [aliases, setAliases] = useState({});
   const [qa, setQa] = useState(EMPTY_QA);
-  const [guppyMsgs, setGuppyMsgs] = useState([]);
-  const [guppyBusy, setGuppyBusy] = useState(false);
+  const guppy = useGuppyChat({ view, openTasks: tasks.filter(task => !task.done).length, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
   const tasksRef = useRef(tasks); tasksRef.current = tasks;
   const toastTimer = useRef(null);
@@ -396,23 +396,6 @@ export function StoreProvider({ children }) {
     return radarOrder.map(id => byId[id]).filter(Boolean);
   }, [projects, radarOrder]);
 
-  // ---- guppy ----
-  const guppySend = useCallback(async (text) => {
-    const msg = (text || '').trim();
-    if (!msg || guppyBusy) return;
-    setGuppyBusy(true);
-    const history = [...guppyMsgs, { mine: true, text: msg }];
-    setGuppyMsgs(history);
-    try {
-      const res = await api.guppyChat(history.map(m => ({ role: m.mine ? 'user' : 'assistant', text: m.text })));
-      setGuppyMsgs(s => [...s, { mine: false, text: res.reply }]);
-    } catch (e) {
-      setGuppyMsgs(s => [...s, { mine: false, text: "I can't reach my brain right now — try again in a minute." }]);
-    } finally {
-      setGuppyBusy(false);
-    }
-  }, [guppyMsgs, guppyBusy]);
-
   // ---- derived task helpers ----
   const late = useCallback(t => dueMeta(t.dueISO, todayISO).late, [todayISO]);
   const isDueToday = useCallback(t => !!t.dueISO && t.dueISO === todayISO, [todayISO]);
@@ -434,7 +417,7 @@ export function StoreProvider({ children }) {
     saveProject, uploadLogo, logos, logoFor, aliases,
     qa, qaSet, qaReset, qaPrefill, qaAdd, effectiveQa,
     radarOrder, moveProjectTo, moveProjectBy, persistOrder,
-    guppyMsgs, guppySend, guppyBusy,
+    guppy,
     late, isDueToday, visible
   };
 

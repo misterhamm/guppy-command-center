@@ -1,0 +1,33 @@
+.guppy-panel{position:fixed;right:20px;bottom:80px;width:400px;height:min(640px,calc(100dvh - 150px));display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1px solid var(--line2);border-radius:14px;box-shadow:0 16px 48px var(--shadow-deep);z-index:90;overflow:hidden;animation:popIn .15s ease}
+.guppy-header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);flex:none}
+.guppy-header img{width:32px;height:32px;border-radius:50%;object-fit:cover;object-position:50% 12%;border:1px solid var(--line2)}
+.guppy-header>div{flex:1}.guppy-header strong{display:block;font-size:14px}.guppy-header span{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.guppy-header>button{background:transparent;border:0;color:var(--soft);width:44px;height:44px;cursor:pointer}
+.guppy-bubble{position:fixed;right:20px;bottom:20px;width:46px;height:46px;border-radius:50%;overflow:hidden;padding:0;border:2px solid var(--card);box-shadow:0 3px 12px var(--shadow-deep);cursor:pointer;z-index:90;background:var(--green)}
+.guppy-bubble img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block}
+.guppy-conversation{display:flex;flex-direction:column;min-height:260px;min-width:0;height:min(560px,58dvh);color:var(--ink)}
+.guppy-mobile-sheet{height:88%}
+.guppy-mobile-content{display:flex;flex-direction:column}
+.guppy-mobile-content .guppy-conversation{height:100%;min-height:0;flex:1}
+.guppy-panel .guppy-conversation{flex:1;height:auto;min-height:0}
+.guppy-connection{flex:none;font-size:11px;color:var(--muted);padding:8px 12px;border-bottom:1px solid var(--line-soft)}
+.guppy-transcript{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;background:var(--card-alt);overflow-y:auto;overscroll-behavior:contain;padding:12px;scrollbar-gutter:stable}
+.guppy-message{flex:none;align-self:flex-start;max-width:94%;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--line);border-radius:12px 12px 12px 3px;font-size:13px;line-height:1.55;padding:9px 12px}
+.guppy-mine{align-self:flex-end;background:var(--green);color:#fff;border-color:transparent;border-radius:12px 12px 3px 12px}
+.guppy-empty,.guppy-activity{margin:0;color:var(--muted);font-size:12px;line-height:1.6}.guppy-empty{padding:8px 0}.guppy-activity{padding:4px}
+.guppy-chips{display:flex;flex:none;gap:5px;flex-wrap:wrap;padding:8px 10px 0}
+.guppy-chips button,.guppy-choice-list button,.guppy-prompt form>button{border:1px solid var(--line2);border-radius:8px;background:var(--card);color:var(--soft);min-height:36px;font-size:12px;padding:6px 10px;cursor:pointer}
+.guppy-chips button:hover,.guppy-choice-list button:hover,.guppy-choice-list button[aria-pressed=true]{color:var(--green);border-color:var(--green)}
+.guppy-conversation button:disabled{opacity:.55;cursor:not-allowed}
+.guppy-composer{flex:none;display:flex;align-items:flex-end;gap:8px;margin:10px 10px 0;padding:6px;border:1px solid var(--line2);border-radius:10px;background:var(--card)}
+.guppy-composer textarea{flex:1;width:0;min-width:0;border:0;resize:vertical;min-height:48px;max-height:140px;background:transparent;color:var(--ink);font-size:16px;line-height:1.4;padding:5px}
+.guppy-send{flex:none;min-height:44px;padding:8px 12px;border:0;border-radius:7px;background:var(--green);color:#fff;font-weight:700;cursor:pointer}
+.guppy-footer{flex:none;text-align:center;color:var(--muted);font-size:10px;line-height:1.5;margin:6px 8px 8px}
+.guppy-error{flex:none;font-size:12px;line-height:1.5;color:var(--red);background:var(--red-soft);padding:8px 12px;overflow-wrap:anywhere}
+.guppy-error button{color:var(--green);font-weight:700;background:transparent;border:0;min-height:32px;cursor:pointer}
+.guppy-prompt{flex:none;min-width:0;background:var(--green-soft);border:1px solid var(--green);border-radius:10px;padding:12px;font-size:13px;line-height:1.5}
+.guppy-prompt p{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}.guppy-prompt pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;font-size:11px}
+.guppy-choice-list{display:flex;flex-wrap:wrap;gap:6px}.guppy-choice-list button{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.guppy-answer-label{display:block;font-size:12px;margin:10px 0 6px}.guppy-answer-label input{display:block;width:100%;margin-top:5px;padding:8px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);font-size:16px}
+@media(max-height:600px){.guppy-chips,.guppy-footer{display:none}.guppy-connection{padding-block:5px}.guppy-transcript{padding:8px}}
+.guppy-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

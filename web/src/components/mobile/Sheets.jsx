@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../state/store.jsx';
+import GuppyConversation from '../shared/GuppyConversation.jsx';
 import { useMob } from './MobileApp.jsx';
 import { taskView, eventKind, eventView } from '../../lib/enrich.js';
 import { concernDot } from '../../lib/themes.js';
@@ -19,22 +20,16 @@ function Kicker({ children, mt = 0 }) {
 
 export default function Sheets() {
   const store = useStore();
-  const { P, tasks, projects, calendar, clients, todayISO, nowMin, tomorrowISO, nextMonISO, nextWeekISO, toggleTask, snoozeTask, saveTask, deleteTask, saveProject, uploadLogo, logos, logoFor, showToast, qa, qaSet, qaAdd, qaPrefill, effectiveQa, guppyMsgs, guppySend, guppyBusy, projectsEnabled } = store;
+  const { P, tasks, projects, calendar, clients, todayISO, nowMin, tomorrowISO, nextMonISO, nextWeekISO, toggleTask, snoozeTask, saveTask, deleteTask, saveProject, uploadLogo, logos, logoFor, showToast, qa, qaSet, qaAdd, qaPrefill, effectiveQa, projectsEnabled } = store;
   const { stack, push, pop, closeAll, dr, setDr, drSync, setDrSync, openTaskSheet } = useMob();
 
-  const [guppyInput, setGuppyInput] = useState('');
   const [projDraft, setProjDraft] = useState(null); // { id, status, concernsText, statusText } while editing
   const [projSync, setProjSync] = useState('idle');
-  const guppyScroll = useRef(null);
   const notesRef = useRef(null);
   const logoRef = useRef(null);
 
   const top = stack.length ? stack[stack.length - 1] : null;
   const below = stack.length > 1 ? stack[stack.length - 2] : null;
-
-  useEffect(() => {
-    if (guppyScroll.current) guppyScroll.current.scrollTop = guppyScroll.current.scrollHeight;
-  }, [guppyMsgs, top]);
 
   if (!top) return null;
   if (!projectsEnabled && top.type === 'project') return null;
@@ -44,7 +39,7 @@ export default function Sheets() {
     if (item.type === 'task') return 'Edit task';
     if (item.type === 'actions') return 'Quick actions';
     if (item.type === 'qa') return 'Add task';
-    if (item.type === 'guppy') return 'Guppy';
+    if (item.type === 'guppy') return 'GUPPI';
     if (item.type === 'event') { const e = findEvent(calendar, item.id); return e ? e.title.replace(/^\s*\[?placeholder\]?\s*[:\-]?\s*/i, '') : 'Event'; }
     if (item.type === 'project') { const p = projects.find(x => x.id === item.id); return p ? p.name : 'Project'; }
     return '';
@@ -377,39 +372,12 @@ export default function Sheets() {
     );
   }
 
-  if (top.type === 'guppy') {
-    const msgs = guppyMsgs.length ? guppyMsgs : [{ mine: false, text: 'Morning! Ask me what’s on your plate, what’s due soon, or paste notes and I’ll draft tasks for you to approve.' }];
-    const send = text => {
-      const msg = (text != null ? text : guppyInput).trim();
-      if (!msg) return;
-      setGuppyInput('');
-      guppySend(msg);
-    };
-    content = (
-      <>
-        <div ref={guppyScroll} style={{ display: 'flex', flexDirection: 'column', gap: 10, background: 'var(--card-alt)', borderRadius: 12, padding: 14, minHeight: 340, maxHeight: '48vh', overflowY: 'auto', marginBottom: 12 }}>
-          {msgs.map((m, i) => (
-            <div key={i} style={{ alignSelf: m.mine ? 'flex-end' : 'flex-start', background: m.mine ? P.green : 'var(--card)', color: m.mine ? '#fff' : P.ink, fontSize: 13.5, padding: '10px 13px', borderRadius: m.mine ? '12px 12px 3px 12px' : '12px 12px 12px 3px', maxWidth: '88%', lineHeight: 1.5, border: m.mine ? 'none' : '1px solid var(--line)' }}>{m.text}</div>
-          ))}
-          {guppyBusy && <div style={{ alignSelf: 'flex-start', background: 'var(--card)', color: 'var(--muted)', fontSize: 13.5, padding: '10px 13px', borderRadius: '12px 12px 12px 3px', border: '1px solid var(--line)' }}>…</div>}
-        </div>
-        <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-          {['What needs attention?', 'Summarize my week', 'Turn notes into tasks'].map(c => (
-            <span key={c} onClick={() => send(c)} tabIndex={0} style={{ fontSize: 12, fontWeight: 600, color: 'var(--soft)', border: '1px solid var(--line2)', borderRadius: 99, padding: '7px 12px', cursor: 'pointer' }}>{c}</span>
-          ))}
-        </div>
-        <div style={{ border: '1px solid var(--line2)', borderRadius: 11, padding: '6px 6px 6px 14px', display: 'flex', alignItems: 'center', gap: 8, background: 'var(--card-alt)' }}>
-          <input placeholder="Ask Guppy…" value={guppyInput} onChange={e => setGuppyInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') send(); }} style={{ flex: 1, border: 'none', outline: 'none', fontSize: 13.5, background: 'transparent', color: 'var(--ink)' }} />
-          <div onClick={() => send()} tabIndex={0} style={{ width: 34, height: 34, borderRadius: 9, background: 'var(--green)', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>↑</div>
-        </div>
-      </>
-    );
-  }
+  if (top.type === 'guppy') content = <GuppyConversation selectedTask={below?.type === 'task' ? tasks.find(task => task.id === below.id) : undefined} />;
 
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 50 }}>
       <div onClick={closeAll} style={{ position: 'absolute', inset: 0, background: 'rgba(18,16,12,.42)' }} />
-      <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', background: 'var(--card)', borderRadius: '20px 20px 0 0', animation: 'sheetUp .22s ease', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div className={top.type === 'guppy' ? 'guppy-mobile-sheet' : undefined} onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', background: 'var(--card)', borderRadius: '20px 20px 0 0', animation: 'sheetUp .22s ease', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ flex: 'none', display: 'grid', placeItems: 'center', padding: '8px 0 2px' }}>
           <span style={{ width: 38, height: 4.5, borderRadius: 99, background: 'var(--box-border)' }} />
         </div>
@@ -418,9 +386,9 @@ export default function Sheets() {
             <span onClick={pop} tabIndex={0} style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer', padding: '4px 6px 4px 0', whiteSpace: 'nowrap' }}>← {label(below)}</span>
           )}
           <span style={{ fontSize: 15, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(top)}</span>
-          <span onClick={closeAll} tabIndex={0} style={{ color: 'var(--muted)', fontSize: 16, cursor: 'pointer', padding: '4px 6px' }}>✕</span>
+          <button type="button" aria-label={top.type === 'guppy' ? 'Close GUPPI chat' : 'Close sheet'} onClick={closeAll} style={{ border: 0, background: 'transparent', color: 'var(--muted)', fontSize: 16, cursor: 'pointer', minWidth: 44, minHeight: 44 }}>✕</button>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: '14px 18px calc(26px + env(safe-area-inset-bottom, 0px))' }}>
+        <div className={top.type === 'guppy' ? 'guppy-mobile-content' : undefined} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 18px calc(26px + env(safe-area-inset-bottom, 0px))' }}>
           {content}
         </div>
       </div>

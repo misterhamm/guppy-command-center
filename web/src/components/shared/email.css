@@ -1,5 +1,5 @@
 .email-section { margin: 18px 0 24px; min-width: 0; }
-.email-full { padding: 22px 26px 90px; margin: 0; }
+.email-full { padding: 22px 94px 90px 26px; margin: 0; }
 .email-heading, .email-card-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .email-heading { justify-content: space-between; margin-bottom: 6px; }
 .email-heading h2 { margin: 0; font-size: 18px; font-weight: 800; }
@@ -25,9 +25,9 @@
 .email-group-heading span { font-size: 11.5px; color: var(--muted); padding-left: 5px; }
 .email-more { margin-top: 9px; }
 .email-section button:focus-visible, .email-links a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 3px; }
-@media (max-width: 700px) {
+@media (max-width: 899px) {
   .email-full { padding: 4px 16px calc(160px + env(safe-area-inset-bottom, 0px)); }
   .email-full .email-heading { display: none; }
   .email-cards { grid-template-columns: 1fr; }
-  .email-links a, .email-heading button, .email-more { min-height: 32px; display: inline-flex; align-items: center; }
+  .email-links a, .email-heading button, .email-more { min-height: 44px; display: inline-flex; align-items: center; }
 }

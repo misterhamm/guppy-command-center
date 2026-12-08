@@ -27,7 +27,7 @@ async function arrange(page, data = review()) {
   await page.route('**/api/email-review', route => route.fulfill({ json: data }));
   return calls;
 }
-for (const width of [1360, 390, 320]) {
+for (const width of [1360, 820, 390, 320]) {
   test(`curated overview, Email tab and Gmail-linked to-do at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -40,6 +40,7 @@ for (const width of [1360, 390, 320]) {
     await overview.getByRole('button', { name: 'View all email' }).click();
     const full = page.getByRole('region', { name: 'Email review', exact: true });
     await expect(full.locator('article')).toHaveCount(9);
+    if (width < 900) await expect(page.getByText('+', { exact: true })).toHaveCount(0);
     for (const label of ['Action needed', 'Worth reading', 'Waiting', 'Optional']) await expect(full.getByRole('region', { name: label, exact: true })).toBeVisible();
     await expect(full.getByText('Completed should stay hidden')).toHaveCount(0);
     await expect(full.getByText('Marketing should stay hidden')).toHaveCount(0);

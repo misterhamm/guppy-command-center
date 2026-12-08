@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 const gmail = id => `https://mail.google.com/mail/u/test@example.com/#all/${id}`;
+const canonicalGmail = id => `https://mail.google.com/mail/?authuser=test%40example.com#all/${id}`;
 const task = { id: 'email-task', name: 'Reply to fixture sender', status: 'Not Started', dueISO: '2026-12-09', priority: 'SOON', personal: true, done: false, area: 'Family', notes: 'Source details', link: gmail('abc') };
 const item = (id, bucket, extra = {}) => ({ id, bucket, title: `Fixture ${id}`, reason: `Why ${id} matters`, sender: 'Fixture Sender', dueISO: '', updatedAt: '2026-12-08T12:00:00Z', sources: [{ url: gmail(id), label: 'Open in Gmail' }], task: null, ...extra });
 function review() {
@@ -36,7 +37,7 @@ for (const width of [1360, 820, 390, 320]) {
     const overview = page.getByRole('region', { name: 'Important email', exact: true });
     await expect(overview.locator('article')).toHaveCount(5);
     await expect(overview.getByText('Last reviewed', { exact: false })).toBeVisible();
-    await expect(overview.locator('article').first().getByRole('link', { name: 'Open in Gmail' })).toHaveAttribute('href', gmail('abc'));
+    await expect(overview.locator('article').first().getByRole('link', { name: 'Open in Gmail' })).toHaveAttribute('href', canonicalGmail('abc'));
     await overview.getByRole('button', { name: 'View all email' }).click();
     const full = page.getByRole('region', { name: 'Email review', exact: true });
     await expect(full.locator('article')).toHaveCount(9);
@@ -48,18 +49,44 @@ for (const width of [1360, 820, 390, 320]) {
     await full.getByRole('button', { name: 'Already in To-do' }).click();
     await expect(page.getByText('Edit task', { exact: true })).toBeVisible();
     const editorLink = page.getByRole('link', { name: 'Open in Gmail' }).last();
-    await expect(editorLink).toHaveAttribute('href', gmail('abc'));
+    await expect(editorLink).toHaveAttribute('href', canonicalGmail('abc'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(calls.some(([, path]) => path === '/api/gmail')).toBe(false);
     expect(calls.filter(([method, path]) => method !== 'GET' && !path.startsWith('/api/auth/'))).toEqual([]);
     expect(errors).toEqual([]);
   });
 }
+test.describe('Android touch navigation', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
+  test('Gmail taps navigate to the account-selected message from overview, Email and To-do', async ({ page, context }) => {
+    await arrange(page);
+    // Simulate only the external navigation boundary, not Gmail's signed-in UI.
+    await context.route('https://mail.google.com/**', route => route.fulfill({ contentType: 'text/html', body: '<h1>Gmail navigation boundary fixture</h1>' }));
+    await signIn(page);
+    async function tapAndVerify(link) {
+      const popupReady = page.waitForEvent('popup');
+      await link.tap();
+      const popup = await popupReady;
+      await popup.waitForLoadState('domcontentloaded');
+      expect(popup.url()).toBe(canonicalGmail('abc'));
+      expect(new URL(popup.url()).searchParams.get('authuser')).toBe('test@example.com');
+      expect(new URL(popup.url()).hash).toBe('#all/abc');
+      await popup.close();
+    }
+    await tapAndVerify(page.getByRole('region', { name: 'Important email', exact: true }).getByRole('link', { name: 'Open in Gmail' }).first());
+    await page.getByRole('button', { name: 'Email', exact: true }).tap();
+    await tapAndVerify(page.getByRole('region', { name: 'Action needed', exact: true }).getByRole('link', { name: 'Open in Gmail' }));
+    await page.getByRole('button', { name: /^To-do/ }).tap();
+    await tapAndVerify(page.getByRole('link', { name: 'Open in Gmail' }).first());
+    await expect(page.getByText('Edit task', { exact: true })).toHaveCount(0);
+  });
+});
+
 test('Gmail links are available directly on To-do rows and local completion removes email card', async ({ page }) => {
   await arrange(page); await signIn(page);
   await page.getByRole('button', { name: /^To-do/ }).click();
   const row = page.locator('.hover-row').filter({ hasText: task.name });
-  await expect(row.getByRole('link', { name: 'Open in Gmail' })).toHaveAttribute('href', gmail('abc'));
+  await expect(row.getByRole('link', { name: 'Open in Gmail' })).toHaveAttribute('href', canonicalGmail('abc'));
   await page.route('**/api/tasks/email-task', route => route.fulfill({ json: { task: { ...task, done: true, status: 'Done' } } }));
   await row.getByRole('checkbox').click();
   await page.getByRole('button', { name: 'Email', exact: true }).click();
@@ -90,7 +117,7 @@ test('stale, pending and multi-source findings are explicit; unsafe links never 
   const overview = page.getByRole('region', { name: 'Important email', exact: true });
   await expect(overview).toContainText('over 36 hours old');
   await expect(overview).toContainText('unfinished run');
-  await expect(overview.getByRole('link', { name: 'Related email 2' })).toHaveAttribute('href', gmail('related'));
+  await expect(overview.getByRole('link', { name: 'Related email 2' })).toHaveAttribute('href', canonicalGmail('related'));
   await expect(page.locator('a[href^="javascript:"]')).toHaveCount(0);
 });
 test('empty curated list explicitly distinguishes historical backlog', async ({ page }) => {

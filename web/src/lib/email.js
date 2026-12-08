@@ -10,6 +10,21 @@ export function safeGmailUrl(value) {
     return url.protocol === 'https:' && url.hostname === 'mail.google.com' && !url.username && !url.password && !url.port && url.pathname.startsWith('/mail/') ? value : null;
   } catch { return null; }
 }
+// Older triage sources use /u/email-address/, which Google returns as 404.
+// Keep the original provenance untouched; select the account through authuser
+// only when rendering the outbound link. Preserve the exact message fragment.
+export function gmailHref(value) {
+  if (!safeGmailUrl(value)) return null;
+  const url = new URL(value);
+  const match = url.pathname.match(/^\/mail\/u\/([^/]+)\/?$/);
+  if (!match) return value;
+  let account;
+  try { account = decodeURIComponent(match[1]); } catch { return null; }
+  if (!/^[^@\s/]+@[^@\s/]+$/.test(account)) return value;
+  url.pathname = '/mail/';
+  url.searchParams.set('authuser', account);
+  return url.href;
+}
 export function taskEmailSources(task, review) {
   const urls = [task?.link, ...(String(task?.notes || '').match(/https:\/\/mail\.google\.com\/[^\s<>\])]+/g) || [])];
   for (const item of review?.items || []) {

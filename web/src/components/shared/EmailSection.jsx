@@ -1,6 +1,6 @@
 import React from 'react';
 import { useStore } from '../../state/store.jsx';
-import { EMAIL_GROUPS, safeGmailUrl, taskEmailSources } from '../../lib/email.js';
+import { EMAIL_GROUPS, gmailHref, taskEmailSources } from '../../lib/email.js';
 import './email.css';
 
 function localTime(value) {
@@ -8,8 +8,8 @@ function localTime(value) {
   return new Date(value).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 }
 export function GmailLinks({ sources = [] }) {
-  const links = sources.filter(source => safeGmailUrl(source.url));
-  return <span className="email-links">{links.map((source, i) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>{i ? `Related email ${i + 1}` : 'Open in Gmail'} ↗</a>)}</span>;
+  const links = sources.filter(source => gmailHref(source.url));
+  return <span className="email-links">{links.map((source, i) => <a key={source.url} href={gmailHref(source.url)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>{i ? `Related email ${i + 1}` : 'Open in Gmail'} ↗</a>)}</span>;
 }
 export function TaskGmailLinks({ task }) {
   const { emailReview } = useStore();
@@ -28,7 +28,7 @@ function EmailCard({ item, onOpenTask }) {
       {item.updatedAt && <span>Identified {localTime(item.updatedAt)}</span>}
       {item.task && <button type="button" className="email-text-button" onClick={() => onOpenTask(item.task.id)}>Already in To-do · {item.task.status} ↗</button>}
     </div>
-    {item.sources?.some(source => safeGmailUrl(source.url)) ? <GmailLinks sources={item.sources} /> : <div className="email-meta">Original Gmail link unavailable</div>}
+    {item.sources?.some(source => gmailHref(source.url)) ? <GmailLinks sources={item.sources} /> : <div className="email-meta">Original Gmail link unavailable</div>}
   </article>;
 }
 

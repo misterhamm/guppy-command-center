@@ -77,6 +77,10 @@ without a verified Gmail source remain in To-do rather than being presented as
 email. The Notion `Link` URL property is read, not modified. Gmail links appear on
 email cards, task rows/cards and task editors. Multiple original sources are retained;
 URLs are restricted to HTTPS `mail.google.com` without embedded credentials.
+Legacy `/mail/u/email-address/` URLs are translated only at the rendering boundary
+to `/mail/?authuser=email-address`, preserving the original message fragment and
+source records. Google returns 404 for the old email-address path. This fixes the
+web URL; it does not promise native Gmail-app routing.
 
 The page shows the last completed scan time, unfinished-run and stale-review warnings,
 and explicit unavailable/empty states. Previously identified items are not claimed to
@@ -128,7 +132,7 @@ The API fails closed if auth configuration is missing or invalid. Keep the JSON 
 
 ```bash
 cd server && npm ci && npm test
-cd ../web && npm ci && npx playwright install chromium && npm run test:e2e
+cd ../web && npm ci && npx playwright install chromium && npm run test:unit && npm run test:e2e
 npm run build
 ```
 

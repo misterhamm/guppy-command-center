@@ -92,7 +92,8 @@ Done and independently read it back; already terminal tasks are not reopened or
 rewritten. Other curated items use the existing locked `pilot.py close --key`
 command and verify `queue[key].closed` from disk, so the scheduled triage also
 stops resurfacing them. Generic holds and unknown IDs cannot be checked off through
-this endpoint. No Gmail mark-read, archiving, sending or deletion occurs.
+this completion-only endpoint. No Gmail mark-read, archiving, sending or deletion occurs
+through the ordinary check-off control.
 
 Cards remain visible and disabled while saving, disappear from both views only
 after verified success, and show an inline retryable error on failure. Task cache
@@ -112,6 +113,36 @@ Regression coverage: `server/email-review.test.js`, `server/email-completion.tes
 Browser fixtures are isolated from live integrations; production verification should
 read the actual authenticated endpoint and both responsive layouts without mutating
 Gmail or Notion.
+
+### Explicit Complete & archive
+
+A separate **Complete & archive** button on both email surfaces completes the
+existing task/queue first, then removes only `INBOX` from its exact source messages.
+It does not change `UNREAD`, other labels, threads, future replies, scheduled
+classification rules, or OAuth scopes. The backend verifies the Gmail account and
+every target's message/thread identity. Review links are **thread** URLs: they are
+never treated as message IDs. Exact IDs come from committed run inputs + decisions
+bound to that obligation, or the audited baseline manifest. If provenance is missing,
+the action fails before completion and ordinary check-off remains available.
+
+- `POST /api/email-review/archive`: `{ id }`, never client-supplied message IDs.
+- `GET /api/email-review/archive-actions`: latest ten durable action summaries.
+- `POST /api/email-review/archive/:operationId/retry`: `{}`.
+- `POST /api/email-review/archive/:operationId/undo`: `{}`.
+
+Write-ahead journals live outside the repo in
+`/var/lib/guppy-command-center/email-actions/` (directory 0700, files 0600), with
+atomic, fsynced updates before each Gmail effect. The single Node service serializes
+these actions. Retries reconcile read-backs and never repeat verified completion.
+Already archived messages are not added to Inbox by Undo. Undo only restores Inbox
+membership affected by this operation, preserving subsequent label changes and
+never reopening the completed task/queue. Interrupted or partial archive/restore
+results remain visible in **Recent archive actions**, including after reload/restart.
+The ordinary check-off continues to have no Gmail effect.
+
+Tests use isolated journals and an explicit fake Gmail transport for label mutations;
+read-only live checks verify account access, exact source plans, and deployed routes.
+Do not complete/archive an arbitrary real obligation merely to test the controls.
 
 ## Authentication and deployment
 

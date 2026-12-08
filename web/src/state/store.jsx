@@ -52,6 +52,10 @@ export function StoreProvider({ children }) {
   const [emailLoading, setEmailLoading] = useState(true);
   const [emailCompleting, setEmailCompleting] = useState({});
   const [emailCompletionErrors, setEmailCompletionErrors] = useState({});
+  const [emailArchiveActions, setEmailArchiveActions] = useState([]);
+  const [emailArchiveHistoryError, setEmailArchiveHistoryError] = useState(false);
+  const [emailArchiveBusy, setEmailArchiveBusy] = useState({});
+  const [emailArchiveErrors, setEmailArchiveErrors] = useState({});
   const emailBusyRef = useRef(new Set());
   const emailMutationRevision = useRef(0);
   const emailItems = useMemo(() => visibleEmails(emailReview, tasks), [emailReview, tasks]);
@@ -121,16 +125,19 @@ export function StoreProvider({ children }) {
   const refresh = useCallback(async ({ silent } = {}) => {
     let notionOk = true, gcalOk = true;
     const emailRevision = emailMutationRevision.current;
-    const [tRes, pRes, cRes, eRes] = await Promise.allSettled([
+    const [tRes, pRes, cRes, eRes, aRes] = await Promise.allSettled([
       api.getTasks(),
       PROJECTS_ENABLED ? api.getProjects() : Promise.resolve({ projects: [] }),
       api.getCalendar(),
-      api.getEmailReview()
+      api.getEmailReview(),
+      api.getEmailArchiveActions()
     ]);
     const canApplyEmail = emailRevision === emailMutationRevision.current && emailBusyRef.current.size === 0;
     if (canApplyEmail) {
       if (eRes.status === 'fulfilled') { setEmailReview(eRes.value); setEmailError(false); }
       else setEmailError(true);
+      if (aRes.status === 'fulfilled') { setEmailArchiveActions(aRes.value.actions); setEmailArchiveHistoryError(false); }
+      else setEmailArchiveHistoryError(true);
     }
     setEmailLoading(false);
     if (tRes.status === 'fulfilled') {
@@ -183,19 +190,51 @@ export function StoreProvider({ children }) {
     setTasks(s => s.map(t => (t.id === id ? { ...t, ...patch } : t)));
   }, []);
 
+  const upsertArchiveAction = useCallback(action => {
+    setEmailArchiveActions(prev => [action, ...prev.filter(row => row.operationId !== action.operationId)].slice(0, 10));
+  }, []);
+  const runEmailArchiveAction = useCallback(async (action, mode) => {
+    const key = 'archive:' + action.operationId;
+    if (emailBusyRef.current.has(key)) return;
+    emailBusyRef.current.add(key); emailMutationRevision.current++;
+    setEmailArchiveBusy(prev => ({ ...prev, [action.operationId]: true }));
+    setEmailArchiveErrors(prev => ({ ...prev, [action.operationId]: '' }));
+    try {
+      const result = await (mode === 'undo' ? api.undoEmailArchive(action.operationId) : api.retryEmailArchive(action.operationId));
+      if (!result.archiveAction?.operationId) throw new Error('Archive result could not be confirmed');
+      upsertArchiveAction(result.archiveAction);
+      if (result.ok) {
+        if (result.task && isClosedTask(result.task)) patchLocal(result.task.id, { ...result.task, justDone: false, syncFailed: false });
+        setEmailReview(prev => prev ? { ...prev, items: prev.items.filter(item => item.id !== result.id) } : prev);
+      }
+      showToast(mode === 'undo' ? (result.archiveAction.status === 'undone' ? 'Restored to Inbox. Completion unchanged.' : 'Some messages could not be restored') : (result.archiveAction.status === 'archived' ? 'Email archive verified' : 'Archive incomplete. See recent actions.'));
+    } catch (error) {
+      setEmailArchiveErrors(prev => ({ ...prev, [action.operationId]: error.message || 'Action could not be confirmed' }));
+    } finally {
+      emailMutationRevision.current++; emailBusyRef.current.delete(key);
+      setEmailArchiveBusy(prev => ({ ...prev, [action.operationId]: false }));
+    }
+  }, [patchLocal, showToast, upsertArchiveAction]);
+
   // Do not hide an email obligation until the server verifies durable completion.
-  const completeEmail = useCallback(async item => {
+  const completeEmail = useCallback(async (item, archive = false) => {
     if (emailBusyRef.current.has(item.id)) return false;
     emailBusyRef.current.add(item.id);
     emailMutationRevision.current++;
     setEmailCompleting(prev => ({ ...prev, [item.id]: true }));
     setEmailCompletionErrors(prev => ({ ...prev, [item.id]: '' }));
     try {
-      const result = await api.completeEmailItem(item.id);
+      const result = await (archive ? api.archiveEmailItem(item.id) : api.completeEmailItem(item.id));
       if (!result.ok || result.id !== item.id || result.kind !== (item.task ? 'task' : 'queue') || (item.task && (result.task?.id !== item.task.id || !isClosedTask(result.task)))) throw new Error('Completion was not confirmed. Please refresh before retrying.');
+      if (archive && !result.archiveAction?.operationId) throw new Error('Archive status was not confirmed. Check recent actions before retrying.');
       if (result.task) patchLocal(result.task.id, { ...result.task, justDone: false, syncFailed: false });
       setEmailReview(prev => prev ? { ...prev, items: prev.items.filter(entry => entry.id !== item.id) } : prev);
-      showToast(result.kind === 'task' ? 'To-do completed' : 'Email checked off');
+      if (archive) {
+        upsertArchiveAction(result.archiveAction);
+        const action = result.archiveAction;
+        const message = action.status === 'archived' ? (action.archivedCount ? 'Completed and archived linked email' : 'Completed. Linked email was already out of Inbox.') : 'Completed, but archive is incomplete. See recent actions.';
+        showToast(message, action.canUndo ? 'Undo archive' : '', action.canUndo ? () => runEmailArchiveAction(action, 'undo') : undefined);
+      } else showToast(result.kind === 'task' ? 'To-do completed' : 'Email checked off');
       return true;
     } catch (error) {
       setEmailCompletionErrors(prev => ({ ...prev, [item.id]: error.message || 'Could not confirm check-off. Please try again.' }));
@@ -205,7 +244,7 @@ export function StoreProvider({ children }) {
       emailBusyRef.current.delete(item.id);
       setEmailCompleting(prev => ({ ...prev, [item.id]: false }));
     }
-  }, [patchLocal, showToast]);
+  }, [patchLocal, showToast, upsertArchiveAction, runEmailArchiveAction]);
 
   const writeTask = useCallback(async (id, patch) => {
     patchLocal(id, { ...patch, syncFailed: false });
@@ -451,6 +490,7 @@ export function StoreProvider({ children }) {
     tasks, projects, orderedProjects, calendar, clients,
     emailReview, emailError, emailLoading, emailItems,
     completeEmail, emailCompleting, emailCompletionErrors,
+    emailArchiveActions, emailArchiveHistoryError, emailArchiveBusy, emailArchiveErrors, runEmailArchiveAction,
     todayISO, nowMin,
     tomorrowISO: addDays(todayISO, 1), nextMonISO: nextMonday(todayISO), nextWeekISO: addDays(todayISO, 7),
     fmtShort,

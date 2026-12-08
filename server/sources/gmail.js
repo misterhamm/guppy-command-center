@@ -1,4 +1,5 @@
-// Google Gmail adapter — read-only, using personal OAuth token.
+// Google Gmail adapter using personal OAuth. Inbox reads remain read-only;
+// explicit archive/restore helpers change only exact-message INBOX membership.
 //
 // Env: GOOGLE_TOKEN_PATH (path to the personal OAuth token JSON).
 // Falls back to /root/.hermes/google_token.json when not set.
@@ -81,6 +82,27 @@ function extractAddress(header) {
   const match = header.match(/<([^>]+)>/);
   if (match) return match[1];
   return header.trim();
+}
+
+// Explicit, message-only archive adapter. No thread, read/unread, trash, or send API.
+export function createArchiveGmailClient({ token = accessToken, request = fetch } = {}) {
+  async function call(resource, body) {
+    const at = await token();
+    const response = await request('https://gmail.googleapis.com/gmail/v1/users/me/' + resource, {
+      method: body ? 'POST' : 'GET',
+      headers: { Authorization: `Bearer ${at}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error(`Gmail request failed (${response.status})`);
+    return response.json();
+  }
+  const valid = id => { if (typeof id !== 'string' || !/^[a-f0-9]{10,32}$/i.test(id)) throw new Error('Invalid exact message ID'); return id; };
+  return {
+    profile: () => call('profile'),
+    message: id => call(`messages/${valid(id)}?format=minimal`),
+    archive: id => call(`messages/${valid(id)}/modify`, { removeLabelIds: ['INBOX'], addLabelIds: [] }),
+    restore: id => call(`messages/${valid(id)}/modify`, { addLabelIds: ['INBOX'], removeLabelIds: [] })
+  };
 }
 
 export async function getInbox({ maxResults = 20, query = 'is:inbox' } = {}) {

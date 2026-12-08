@@ -16,7 +16,7 @@ export function TaskGmailLinks({ task }) {
   return <GmailLinks sources={taskEmailSources(task, emailReview)} />;
 }
 function EmailCard({ item, onOpenTask, row = false }) {
-  const { completeEmail, emailCompleting, emailCompletionErrors } = useStore();
+  const { completeEmail, emailCompleting, emailCompletionErrors, emailArchiveHistoryError } = useStore();
   const busy = !!emailCompleting[item.id];
   const error = emailCompletionErrors[item.id];
   const action = item.task ? 'Mark to-do done' : 'Check off email';
@@ -37,9 +37,36 @@ function EmailCard({ item, onOpenTask, row = false }) {
     </div>
     <div className="email-card-links">
       {row && taskLink}
+      <button type="button" className="email-archive-button" disabled={busy || emailArchiveHistoryError} aria-label={`Complete and archive: ${item.title}`} title="Completes this item and archives only its verified source messages. Read/unread stays unchanged." onClick={() => completeEmail(item, true)}>Complete &amp; archive</button>
       {item.sources?.some(source => gmailHref(source.url)) ? <GmailLinks sources={item.sources} /> : <div className="email-meta">Original Gmail link unavailable</div>}
     </div>
   </article>;
+}
+
+function ArchiveActivity() {
+  const { emailArchiveActions, emailArchiveHistoryError, emailArchiveBusy, emailArchiveErrors, runEmailArchiveAction, refresh } = useStore();
+  if (emailArchiveHistoryError) return <div className="email-warning" role="status">Archive history is unavailable. Ordinary check-off still works. <button type="button" className="email-text-button" onClick={() => refresh({ silent: true })}>Retry archive history</button></div>;
+  if (!emailArchiveActions.length) return null;
+  const attention = emailArchiveActions.some(action => action.canRetry || action.status === 'undo_partial');
+  return <details className="email-archive-history" open={attention}>
+    <summary>Recent archive actions ({emailArchiveActions.length}){attention ? ' · Needs attention' : ''}</summary>
+    <section aria-label="Recent archive actions">
+      {emailArchiveActions.map(action => <div className="email-archive-activity" key={action.operationId}>
+        <div className="email-archive-activity-content">
+          <strong>{action.title}</strong>
+          <div>{action.status === 'undone' ? `${action.restoredCount} restored to Inbox. Completion unchanged.` : `${action.completed ? 'Completed. ' : 'Completion not confirmed. '}${action.archivedCount} archived${action.skippedCount ? ` · ${action.skippedCount} already out of Inbox` : ''}`}</div>
+          <div className="email-meta">{localTime(action.updatedAt)}</div>
+          {action.error && <div className="email-archive-warning" role="status">{action.error}</div>}
+          {emailArchiveErrors[action.operationId] && <div className="email-check-error" role="alert">{emailArchiveErrors[action.operationId]}</div>}
+        </div>
+        <div className="email-archive-activity-buttons">
+          {action.canRetry && <button type="button" className="email-text-button" disabled={emailArchiveBusy[action.operationId]} onClick={() => runEmailArchiveAction(action, 'retry')}>{action.completed ? 'Retry archive' : 'Retry complete & archive'}</button>}
+          {action.canUndo && <button type="button" className="email-text-button" disabled={emailArchiveBusy[action.operationId]} onClick={() => runEmailArchiveAction(action, 'undo')}>Undo archive</button>}
+          {emailArchiveBusy[action.operationId] && <span role="status">Saving…</span>}
+        </div>
+      </div>)}
+    </section>
+  </details>;
 }
 
 export default function EmailSection({ overview = false, onOpenTask }) {
@@ -56,7 +83,8 @@ export default function EmailSection({ overview = false, onOpenTask }) {
       From scheduled email triage · Check off handled items
       {reviewedAt && <> · Last reviewed <time dateTime={reviewedAt}>{localTime(reviewedAt)}</time></>}
     </div>
-    {!overview && <p className="email-explainer">Check off an action to mark its linked to-do Done; check off other items to close them in triage. Gmail is not marked read or archived. Retained marketing and unclassified holds are not treated as important.</p>}
+    {!overview && <p className="email-explainer">The ✓ completes the item without changing Gmail. Complete &amp; archive also removes its verified source messages from Inbox, preserving read/unread. Undo archive restores those messages without reopening the task.</p>}
+    <ArchiveActivity />
     {emailLoading && !emailReview && <p role="status">Loading email review…</p>}
     {emailError && <div className="email-warning" role="status">Email review unavailable. {emailReview ? 'Showing the last loaded findings; they may be out of date.' : 'This does not mean your inbox is clear.'} <button type="button" className="email-text-button" onClick={() => refresh({ silent: true })}>Retry email review</button></div>}
     {stale && <div className="email-warning" role="status">The last email review is over 36 hours old. Newer mail may not be reflected here.</div>}

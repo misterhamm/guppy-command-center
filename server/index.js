@@ -13,6 +13,7 @@ import * as gcal from './sources/gcal.js';
 import * as gmail from './sources/gmail.js';
 import { readEmailReview } from './sources/email-review.js';
 import { emailCompletionHandler } from './email-completion.js';
+import { createEmailArchiveRouter } from './email-archive-router.js';
 import { createChatRouter } from './chat-router.js';
 import { createFileAuth } from './auth.js';
 
@@ -208,6 +209,8 @@ app.get('/api/email-review', async (_req, res) => {
 
 // A user click completes the existing obligation, never the underlying mailbox.
 app.post('/api/email-review/complete', emailCompletionHandler({ available: notion.configured, invalidate: () => invalidate('tasks') }));
+
+app.use('/api/email-review', createEmailArchiveRouter({ available: () => gmail.configured() && notion.configured(), invalidate: () => invalidate('tasks') }));
 
 // Gmail inbox — read-only, personal OAuth token.
 app.get('/api/gmail', async (_req, res) => {

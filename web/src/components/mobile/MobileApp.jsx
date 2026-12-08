@@ -1,6 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '../../state/store.jsx';
 import MobileToday from './MobileToday.jsx';
+import EmailSection from '../shared/EmailSection.jsx';
+import MobileScroll from './MobileScroll.jsx';
 import MobileTodo from './MobileTodo.jsx';
 import MobileProjects from './MobileProjects.jsx';
 import MobileCalendar from './MobileCalendar.jsx';
@@ -41,20 +43,22 @@ export default function MobileApp() {
     if (!projectsEnabled && view === 'projects') setView('today');
   }, [projectsEnabled, view, setView]);
 
-  const titles = { today: 'Overview', todo: 'To-do', projects: 'Projects', calendar: 'Calendar' };
+  const titles = { today: 'Overview', todo: 'To-do', projects: 'Projects', calendar: 'Calendar', email: 'Email' };
   const dateShort = dIso(todayISO).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric' });
   const subs = {
     today: `${dateShort} · ${odCount} overdue, ${tdCount} due · synced ${syncedAgo ?? '–'}m ago`,
     todo: `${open.length} open tasks · synced ${syncedAgo ?? '–'}m ago`,
     projects: `${projects.length} non-complete · tap to view & edit`,
-    calendar: 'Read-only · synced from Google'
+    calendar: 'Read-only · synced from Google',
+    email: 'Curated by scheduled triage · read-only'
   };
 
   const navDefs = [
     { label: 'Overview', view: 'today', count: String(attention) },
     { label: 'To-do', view: 'todo', count: String(open.length) },
     ...(projectsEnabled ? [{ label: 'Projects', view: 'projects', count: String(projects.length) }] : []),
-    { label: 'Calendar', view: 'calendar', count: '' }
+    { label: 'Calendar', view: 'calendar', count: '' },
+    { label: 'Email', view: 'email', count: '' }
   ];
 
   const mob = {
@@ -105,6 +109,7 @@ export default function MobileApp() {
 
         {view === 'today' && <MobileToday />}
         {view === 'todo' && <MobileTodo />}
+        {view === 'email' && <MobileScroll><EmailSection onOpenTask={openTaskSheet} /></MobileScroll>}
         {projectsEnabled && view === 'projects' && <MobileProjects />}
         {view === 'calendar' && <MobileCalendar />}
 
@@ -116,11 +121,11 @@ export default function MobileApp() {
           {navDefs.map(n => {
             const active = view === n.view;
             return (
-              <div key={n.view} onClick={() => setView(n.view)} tabIndex={0} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', cursor: 'pointer', minHeight: 44 }}>
+              <button type="button" aria-current={active ? 'page' : undefined} key={n.view} onClick={() => setView(n.view)} style={{ border: 0, fontFamily: 'inherit', background: 'transparent', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, padding: '6px 0', cursor: 'pointer', minHeight: 44 }}>
                 <span style={{ width: 26, height: 3, borderRadius: 2, background: active ? P.green : 'transparent' }} />
                 <span style={{ fontSize: 12, fontWeight: active ? 800 : 600, color: active ? P.green : P.soft }}>{n.label}</span>
                 <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--muted)' }}>{n.count}</span>
-              </div>
+              </button>
             );
           })}
         </div>

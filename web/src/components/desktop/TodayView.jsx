@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
 import QuickAddCard from './QuickAddCard.jsx';
+import EmailSection from '../shared/EmailSection.jsx';
 import TaskRow from './TaskRow.jsx';
 import RadarGrid from './RadarGrid.jsx';
 import { lifeAreaSummaries, nextGoodMove, todayGroups, taskCounts } from '../../lib/selectors.js';
@@ -76,6 +77,8 @@ export default function TodayView() {
           );
         })}
       </div>
+
+      <EmailSection overview onOpenTask={openDrawer} />
 
       {sweepOn && (
         <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderLeft: '4px solid var(--amber)', borderRadius: 10, padding: '12px 16px', marginBottom: 14 }}>

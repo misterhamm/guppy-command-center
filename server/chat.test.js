@@ -46,6 +46,8 @@ test('dashboard context only carries bounded allowlisted display data', () => {
   const context = dashboardContext({ view: 'todo', timezone: 'America/Detroit', openTasks: 4, session_id: 'foreign', selectedTask: { id: 'one', name: 'x'.repeat(900), notes: 'private', status: 'Not Started' } });
   assert.equal(context.view, 'todo'); assert.equal(context.selectedTask.name.length, 300);
   assert.equal(context.session_id, undefined); assert.equal(context.selectedTask.notes, undefined);
+  assert.equal(dashboardContext({ view: 'email' }).view, 'email');
+  assert.equal(dashboardContext({ view: 'untrusted arbitrary view' }).view, 'today');
 });
 
 test('chat has a private, restart-persistent mapping and does not accept a client session id', async t => {

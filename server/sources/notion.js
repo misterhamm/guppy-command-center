@@ -105,6 +105,7 @@ async function taskMap() {
     client: findProp(P, ['relation'], [/client/i, /compan/i]),
     projects: findProp(P, ['relation'], [/project/i]),
     notes: findProp(P, ['rich_text'], [/note/i, /detail/i, /description/i]),
+    link: findProp(P, ['url'], [/^link$/i, /source/i, /url/i]),
     area: findProp(P, ['select', 'status', 'rich_text'], [/^area$/i, /life area/i]),
     energy: findProp(P, ['select', 'status', 'rich_text'], [/energy/i]),
     estimate: findProp(P, ['select', 'status', 'rich_text'], [/estimate/i, /^time$/i, /duration/i]),
@@ -163,6 +164,7 @@ function readProp(page, prop) {
     case 'relation': return v.relation.map(r => r.id);
     case 'multi_select': return v.multi_select.map(o => o.name);
     case 'checkbox': return v.checkbox;
+    case 'url': return v.url || '';
     case 'files': return v.files.map(f => ({ name: f.name, kind: f.type, url: f.type === 'file' ? f.file.url : (f.external ? f.external.url : '') })).filter(f => f.url);
     default: return undefined;
   }
@@ -284,6 +286,7 @@ async function normalizeTask(page, m, sort) {
     sort,
     status,
     notes: readProp(page, m.notes) || '',
+    link: readProp(page, m.link) || '',
     area: readProp(page, m.area) || '',
     energy: readProp(page, m.energy) || '',
     estimate: readProp(page, m.estimate) || '',

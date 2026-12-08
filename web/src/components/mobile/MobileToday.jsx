@@ -4,6 +4,7 @@ import { useMob } from './MobileApp.jsx';
 import TaskCard from './TaskCard.jsx';
 import ReorderList from './ReorderList.jsx';
 import MobileScroll from './MobileScroll.jsx';
+import EmailSection from '../shared/EmailSection.jsx';
 import { lifeAreaSummaries, nextGoodMove, todayGroups } from '../../lib/selectors.js';
 import { todayEvents, currentAndNext, dayViews } from '../../lib/calendar.js';
 import { projectView } from '../../lib/enrich.js';
@@ -68,6 +69,8 @@ export default function MobileToday() {
           );
         })}
       </div>
+
+      <EmailSection overview onOpenTask={openTaskSheet} />
 
       {groups.map(g => (
         <React.Fragment key={g.key}>

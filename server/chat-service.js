@@ -6,7 +6,7 @@ import { HermesRPC } from './hermes-rpc.js';
 
 const failure = (status, message) => Object.assign(new Error(message), { status });
 export function dashboardContext(value = {}) {
-  const clean = { surface: 'Command Center', view: ['today', 'todo', 'calendar', 'projects'].includes(value.view) ? value.view : 'today' };
+  const clean = { surface: 'Command Center', view: ['today', 'todo', 'calendar', 'projects', 'email'].includes(value.view) ? value.view : 'today' };
   if (typeof value.timezone === 'string') clean.timezone = value.timezone.slice(0, 80);
   if (Number.isSafeInteger(value.openTasks) && value.openTasks >= 0) clean.openTasks = value.openTasks;
   if (value.selectedTask && typeof value.selectedTask === 'object') {

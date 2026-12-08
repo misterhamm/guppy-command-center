@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { api } from '../api/client.js';
 import { useGuppyChat } from './guppy.js';
+import { visibleEmails } from '../lib/email.js';
 import { THEMES } from '../lib/themes.js';
 import { localTodayISO, nowMinutes, addDays, nextMonday, fmtShort, dueMeta, endOfWeekISO } from '../lib/dates.js';
 import { reconcileRadarOrder, clientsMap, parseQuickAdd, URGENT_PRIORITIES, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../lib/logic.js';
@@ -46,6 +47,10 @@ export function StoreProvider({ children }) {
   const [theme, setThemeState] = useState(initialTheme);
   const [view, setView] = useState('today');
   const [tasks, setTasks] = useState([]);
+  const [emailReview, setEmailReview] = useState(null);
+  const [emailError, setEmailError] = useState(false);
+  const [emailLoading, setEmailLoading] = useState(true);
+  const emailItems = useMemo(() => visibleEmails(emailReview, tasks), [emailReview, tasks]);
   const [projects, setProjects] = useState([]);
   const [calendar, setCalendar] = useState({ this: [], next: [] });
   const [radarOrder, setRadarOrder] = useState([]);
@@ -111,11 +116,15 @@ export function StoreProvider({ children }) {
   // ---- data fetch ----
   const refresh = useCallback(async ({ silent } = {}) => {
     let notionOk = true, gcalOk = true;
-    const [tRes, pRes, cRes] = await Promise.allSettled([
+    const [tRes, pRes, cRes, eRes] = await Promise.allSettled([
       api.getTasks(),
       PROJECTS_ENABLED ? api.getProjects() : Promise.resolve({ projects: [] }),
-      api.getCalendar()
+      api.getCalendar(),
+      api.getEmailReview()
     ]);
+    if (eRes.status === 'fulfilled') { setEmailReview(eRes.value); setEmailError(false); }
+    else setEmailError(true);
+    setEmailLoading(false);
     if (tRes.status === 'fulfilled') {
       // keep local optimistic flags (justDone, syncFailed) across polls
       setTasks(prev => tRes.value.tasks.map(nt => {
@@ -408,6 +417,7 @@ export function StoreProvider({ children }) {
     textScale, cycleTextScale,
     view, setView,
     tasks, projects, orderedProjects, calendar, clients,
+    emailReview, emailError, emailLoading, emailItems,
     todayISO, nowMin,
     tomorrowISO: addDays(todayISO, 1), nextMonISO: nextMonday(todayISO), nextWeekISO: addDays(todayISO, 7),
     fmtShort,

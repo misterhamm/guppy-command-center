@@ -15,7 +15,8 @@ export default function Sidebar({ anyFailed }) {
     { label: 'Overview', view: 'today', count: attention },
     { label: 'To-do', view: 'todo', count: open.length },
     ...(projectsEnabled ? [{ label: 'Projects', view: 'projects', count: projects.length }] : []),
-    { label: 'Calendar', view: 'calendar', count: '' }
+    { label: 'Calendar', view: 'calendar', count: '' },
+    { label: 'Email', view: 'email', count: '' }
   ];
 
   const syncLabel = outage === 'notion' ? 'Notion unreachable'
@@ -39,16 +40,17 @@ export default function Sidebar({ anyFailed }) {
           const active = view === n.view;
           const go = () => { setView(n.view); setMenu(null); setSelId(null); };
           return (
-            <div
+            <button
+              type="button" aria-current={active ? 'page' : undefined}
               key={n.view}
               onClick={go}
               tabIndex={0}
               onKeyDown={e => { if (e.key === 'Enter') go(); }}
-              style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 8, background: active ? P.green : 'transparent', color: active ? '#fff' : P.soft, fontWeight: active ? 700 : 600, fontSize: 13.5, cursor: 'pointer' }}
+              style={{ border: 0, fontFamily: 'inherit', textAlign: 'left', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 12px', borderRadius: 8, background: active ? P.green : 'transparent', color: active ? '#fff' : P.soft, fontWeight: active ? 700 : 600, fontSize: 13.5, cursor: 'pointer' }}
             >
               {n.label}
               <span style={{ marginLeft: 'auto', fontSize: 11, fontWeight: 700, opacity: 0.8 }}>{n.count}</span>
-            </div>
+            </button>
           );
         })}
       </div>

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../../state/store.jsx';
 import GuppyConversation from '../shared/GuppyConversation.jsx';
+import { TaskGmailLinks } from '../shared/EmailSection.jsx';
 import { useMob } from './MobileApp.jsx';
 import { taskView, eventKind, eventView } from '../../lib/enrich.js';
 import { concernDot } from '../../lib/themes.js';
@@ -143,6 +144,7 @@ export default function Sheets() {
             </div>
           </>
         )}
+        <div style={{ marginBottom: 10 }}><TaskGmailLinks task={dr} /></div>
         <Kicker>NOTES</Kicker>
         <textarea ref={notesRef} value={dr.notes || ''} onChange={e => set({ notes: e.target.value })} style={{ width: '100%', border: '1px solid var(--line2)', borderRadius: 9, padding: '10px 12px', fontSize: 13, color: 'var(--soft)', minHeight: 64, marginBottom: 16, lineHeight: 1.45, resize: 'vertical', outlineColor: 'var(--green)', background: 'var(--card-alt)' }} />
         {drSync === 'failed' && (

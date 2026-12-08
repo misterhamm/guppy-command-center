@@ -11,6 +11,7 @@ import { buildTasks, buildProjects, buildCalendar } from './mockData.js';
 import * as notion from './sources/notion.js';
 import * as gcal from './sources/gcal.js';
 import * as gmail from './sources/gmail.js';
+import { readEmailReview } from './sources/email-review.js';
 import { createChatRouter } from './chat-router.js';
 import { createFileAuth } from './auth.js';
 
@@ -26,12 +27,17 @@ app.use(express.json({ limit: '8mb' })); // logo uploads arrive as base64 data U
 // fetches) don't hammer Notion/Google. Writes invalidate the tasks cache.
 const CACHE_MS = 45000;
 const cache = new Map();
+const inFlight = new Map();
 async function cached(key, fn) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
-  const value = await fn();
-  cache.set(key, { at: Date.now(), value });
-  return value;
+  if (inFlight.has(key)) return inFlight.get(key);
+  const pending = Promise.resolve().then(fn).then(value => {
+    cache.set(key, { at: Date.now(), value });
+    return value;
+  }).finally(() => { inFlight.delete(key); });
+  inFlight.set(key, pending);
+  return pending;
 }
 
 // In-memory state for the mock source. Real sources bypass this — Notion is the
@@ -178,6 +184,18 @@ app.get('/api/calendar', async (_req, res) => {
     catch (e) { console.error('[gcal] getCalendar failed:', e.message); return res.status(502).json({ error: String(e.message || e) }); }
   }
   res.json({ weeks: buildCalendar(), source: 'mock' });
+});
+
+// Curated scheduled-triage findings, not a new inbox scan.
+app.get('/api/email-review', async (_req, res) => {
+  try {
+    if (!notion.configured()) return res.status(503).json({ error: 'Email review requires the live task source' });
+    const currentTasks = await cached('tasks', () => notion.getTasks());
+    return res.json(await readEmailReview(currentTasks));
+  } catch (error) {
+    console.error('[email-review] read failed:', error.message);
+    return res.status(503).json({ error: 'Email review is unavailable. This is not an inbox all-clear.' });
+  }
 });
 
 // Gmail inbox — read-only, personal OAuth token.

@@ -3,6 +3,7 @@ import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
 import { taskView } from '../../lib/enrich.js';
 import { fmtShort } from '../../lib/dates.js';
+import { TaskGmailLinks } from '../shared/EmailSection.jsx';
 
 // Dense desktop task row used by Today and To-do. `compact` = To-do sizing.
 export default function TaskRow({ t, compact }) {
@@ -33,6 +34,7 @@ export default function TaskRow({ t, compact }) {
         <span style={{ width: compact ? 16 : 17, height: compact ? 16 : 17, border: '1.5px solid ' + v.boxBorder, borderRadius: 5, background: v.boxBg, color: '#fff', display: 'grid', placeItems: 'center', fontSize: compact ? 10 : 11, fontWeight: 800 }}>{v.check}</span>
       </span>
       <span style={{ fontSize: compact ? 13 : 13.5, fontWeight: 600, color: v.nameColor, flex: 1, minWidth: 0, textDecoration: v.strike }}>{t.name}</span>
+      <TaskGmailLinks task={t} />
       {t.justDone && !compact && <span style={{ fontSize: 12, color: 'var(--green)', fontWeight: 600 }}>Nice — done ✓</span>}
       {t.syncFailed && (
         <span onClick={e => { e.stopPropagation(); retryTask(t.id); }} tabIndex={0} style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: 'var(--red)', padding: '2px 8px', borderRadius: 5, cursor: 'pointer' }}>Sync failed · Retry</span>

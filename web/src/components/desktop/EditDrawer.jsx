@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
+import { TaskGmailLinks } from '../shared/EmailSection.jsx';
 import { dueMeta, fmtShort } from '../../lib/dates.js';
 import { PRIORITIES, STATUSES, NOTION_URL, titleCase, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../../lib/logic.js';
 
@@ -138,6 +139,7 @@ export default function EditDrawer() {
         </>
       )}
 
+      <div style={{ marginBottom: 10 }}><TaskGmailLinks task={d} /></div>
       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '.04em', marginBottom: 4 }}>NOTES</div>
       <textarea value={d.notes || ''} onChange={e => set({ notes: e.target.value })} style={{ width: '100%', border: '1px solid var(--line2)', borderRadius: 8, padding: '8px 10px', fontSize: 12.5, color: 'var(--soft)', minHeight: 60, marginBottom: 14, lineHeight: 1.45, resize: 'vertical', outlineColor: 'var(--green)', background: 'var(--card-alt)' }} />
 

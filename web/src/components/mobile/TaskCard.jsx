@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { useStore } from '../../state/store.jsx';
 import { useMob } from './MobileApp.jsx';
 import { taskView } from '../../lib/enrich.js';
+import { TaskGmailLinks } from '../shared/EmailSection.jsx';
 
 // Mobile task card: swipe right = done, swipe left = pinned actions,
 // long-press = quick-actions sheet, tap = full editor.
@@ -79,6 +80,7 @@ export default function TaskCard({ t }) {
             {projectsEnabled && !!t.project && <span style={{ fontSize: 11, fontWeight: 600, color: v.projChipColor, background: v.projChipBg, border: '1px solid transparent', padding: '1px 7px', borderRadius: 99 }}>{t.project}</span>}
             {!projectsEnabled && <span style={{ fontSize: 11, fontWeight: 700, color: v.areaChipColor, background: v.areaChipBg, padding: '1px 7px', borderRadius: 99 }}>{v.area}</span>}
             <span style={{ fontSize: 11.5, fontWeight: 700, color: v.dueColor, fontVariantNumeric: 'tabular-nums' }}>{v.dueDisplay}</span>
+            <TaskGmailLinks task={t} />
             {t.justDone && <span style={{ fontSize: 11.5, color: 'var(--green)', fontWeight: 600 }}>Nice — done ✓</span>}
             {t.syncFailed && <span onClick={e => { e.stopPropagation(); retryTask(t.id); }} style={{ fontSize: 10.5, fontWeight: 800, color: '#fff', background: 'var(--red)', padding: '1px 7px', borderRadius: 5 }}>Sync failed · Retry</span>}
           </div>

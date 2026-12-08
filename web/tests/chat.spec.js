@@ -44,6 +44,16 @@ for (const width of [1360, 390, 320]) {
   });
 }
 
+test('chat supplies Email as the current dashboard view', async ({ page }) => {
+  await page.getByRole('button', { name: 'Email', exact: true }).click();
+  await openChat(page);
+  await page.getByRole('textbox', { name: 'Message GUPPI' }).fill('email-view-context-check');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.getByText('Saved fixture reply: email-view-context-check', { exact: false })).toBeVisible();
+  const stored = await (await page.request.get('/api/__test/chat/state')).json();
+  expect(stored.context.view).toBe('email');
+});
+
 test('chat appears in two tabs and disconnect/reconnect restores the same saved conversation', async ({ page, context }) => {
   await openChat(page);
   const other = await context.newPage(); await other.goto('/'); await openChat(other);

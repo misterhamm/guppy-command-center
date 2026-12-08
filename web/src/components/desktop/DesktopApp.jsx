@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { useStore } from '../../state/store.jsx';
 import Sidebar from './Sidebar.jsx';
 import TodayView from './TodayView.jsx';
+import EmailSection from '../shared/EmailSection.jsx';
 import TodoView from './TodoView.jsx';
 import ProjectsView from './ProjectsView.jsx';
 import CalendarView from './CalendarView.jsx';
@@ -62,6 +63,7 @@ export default function DesktopApp() {
         setTimeout(() => { const el = document.querySelector('[data-cc-qa]'); if (el) el.focus(); }, 60);
         return;
       }
+      if (view !== 'today' && view !== 'todo') return;
       const ids = listIdsRef.current || [];
       if (!ids.length) return;
       const idx = ids.indexOf(selId);
@@ -114,6 +116,7 @@ export default function DesktopApp() {
 
           {view === 'today' && <TodayView />}
           {view === 'todo' && <TodoView />}
+          {view === 'email' && <EmailSection onOpenTask={openDrawer} />}
           {projectsEnabled && view === 'projects' && <ProjectsView />}
           {view === 'calendar' && <CalendarView />}
 

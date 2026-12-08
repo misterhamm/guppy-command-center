@@ -25,11 +25,11 @@ cd server && npm install && npm start
 cd web && npm install && npm run dev
 ```
 
-Open http://localhost:5173.
+Before starting the API, configure authentication as described below. Open http://localhost:5173.
 
 ## Data sources — current state
 
-**This code is not on the Hermes/Guppy server yet**, so all three integrations run against a built-in mock source (`server/mockData.js`) that re-bases the handoff's seed data around the real clock. The adapters are stubbed with the integration contracts documented in each file:
+The deployed API selects configured adapters automatically. Unconfigured adapters use the built-in mock source (`server/mockData.js`), which re-bases the handoff's seed data around the clock. The browser does not receive integration credentials:
 
 | Source | Adapter | Wire-up |
 | --- | --- | --- |
@@ -49,8 +49,47 @@ Each route automatically switches from mock to the real adapter once its env var
 
 Client-side persisted state: `cc-theme`, `cc-radar-order`, `cc-sweep-done` (localStorage).
 
-## Still open (deferred until deploy)
+## Authentication and deployment
 
-- **Auth** — private/HTTPS assumed. Open question from the brief: reuse the existing Hermes dashboard auth/session if practical, else Basic Auth for MVP. Nothing is enforced locally.
-- **Deploy target** — `dashboard.misterhamm.com` on the Hermes/Guppy server; DNS/Caddy config not assumed.
-- **Guppy transport** — unknown until we can inspect the Hermes server (see above). Chat only for MVP.
+Production: https://dashboard.misterhamm.com, served by Caddy with the Node API bound to `127.0.0.1:8787`. The login page is public; all `/api/*` routes except `/api/auth/login`, `/api/auth/session`, and `/api/auth/logout` require a valid server-side session. Those auth endpoints never expose integration data. Caddy no longer uses Basic Auth for this site. Authentication on other sites is independent and unchanged.
+
+- `POST /api/auth/login`: `{ username, password, remember: boolean }`
+- `GET /api/auth/session`: `{ user: { username }, expiresAt }`, or HTTP 401
+- `POST /api/auth/logout`: revokes the session and clears its cookie
+- Default: browser-session cookie, with a maximum session lifetime of 12 hours. “Remember me” creates a persistent cookie with a 30-day absolute lifetime.
+- Production cookie: `__Host-cc_session`, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, no `Domain`. No passwords or bearer tokens are stored in browser storage.
+- Login is rate-limited to 10 failed attempts per IP per 15 minutes. All write requests require an exact matching `Origin`, including login and logout.
+- Private API responses are `no-store`. UI data is not requested before sign-in; logout/expiry unmounts the private store. Logout synchronizes across browser tabs.
+
+### Server configuration
+
+The API fails closed if auth configuration is missing or invalid. Keep the JSON file **outside the repository**, owned by the service user, mode `0600`, in a private directory:
+
+```json
+{
+  "username": "YOUR_USERNAME",
+  "passwordHash": "A_BCRYPT_HASH_NOT_A_PLAINTEXT_PASSWORD",
+  "sessionSecret": "AT_LEAST_64_RANDOM_CHARACTERS",
+  "origin": "https://dashboard.misterhamm.com"
+}
+```
+
+- `CC_AUTH_FILE` defaults to `/etc/guppy-command-center/auth.json`.
+- `CC_SESSION_DIR` defaults to `/var/lib/guppy-command-center/sessions`. Session files persist across API restarts; the directory must be private (`0700`) and writable by the service user.
+- Preserve the session secret across deploys. Changing the secret, username, or password hash invalidates existing sessions. Restart the API after changing the auth file.
+- The initial migration reuses the existing dashboard username and bcrypt hash, without changing the password or reading plaintext credentials.
+- For local development **only**, set `CC_INSECURE_LOCAL=true`, use a local auth/session path, and set the configured origin to `http://localhost:5173`. This uses a non-Secure `cc_session` cookie on localhost. Never enable this setting in production.
+- `/healthz` is a minimal loopback-only deployment probe; it is not proxied by the public Caddy API route. `/api/health` remains authenticated.
+- `/usr/local/bin/deploy-guppy-command-center` installs dependencies, builds the frontend, restarts `guppy-command-center.service`, and probes `/healthz`.
+
+### Verification
+
+```bash
+cd server && npm ci && npm test
+cd ../web && npm ci && npx playwright install chromium && npm run test:e2e
+npm run build
+```
+
+Browser tests build to `web/.test-build`, run a dedicated loopback fixture on port 8799, and use test-only credentials and data. They never contact live Notion/Google or mutate production data. Tests cover desktop/mobile login, reload, logout, browser back, remember-me cookies, failed/network requests, session expiry, cross-tab logout, and login/session-check races. API tests additionally cover origin checks, rotation, absolute expiry, rate limiting, persistent sessions, and credential-change revocation.
+
+Known dependency audit findings outside the auth additions: the Google client chain retains a moderate `gaxios`/`uuid` advisory; the existing Vite 5 development server has Vite/esbuild advisories requiring a major upgrade. No new auth dependency advisories were reported. The production frontend is a static build, not a Vite server.

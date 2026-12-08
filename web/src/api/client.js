@@ -1,21 +1,35 @@
 // Thin API client. The backend proxies Notion / Google Calendar / Guppy
 // server-side — credentials never reach the browser.
 
+let sessionRevision = 0;
+export const advanceSessionRevision = () => ++sessionRevision;
+
 async function req(method, path, body) {
+  const revision = sessionRevision;
   const res = await fetch('/api' + path, {
     method,
+    credentials: 'same-origin',
+    cache: 'no-store',
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined
   });
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/auth/') && revision === sessionRevision) {
+      window.dispatchEvent(new Event('cc-session-expired'));
+    }
     let msg = 'HTTP ' + res.status;
     try { msg = (await res.json()).error || msg; } catch (e) { /* keep status */ }
-    throw new Error(msg);
+    const error = new Error(msg);
+    error.status = res.status;
+    throw error;
   }
   return res.json();
 }
 
 export const api = {
+  getSession: () => req('GET', '/auth/session'),
+  login: (credentials) => req('POST', '/auth/login', credentials),
+  logout: () => req('POST', '/auth/logout'),
   getTasks: () => req('GET', '/tasks'),
   createTask: (task) => req('POST', '/tasks', task),
   patchTask: (id, patch) => req('PATCH', '/tasks/' + encodeURIComponent(id), patch),

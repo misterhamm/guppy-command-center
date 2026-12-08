@@ -12,8 +12,13 @@ import * as notion from './sources/notion.js';
 import * as gcal from './sources/gcal.js';
 import * as gmail from './sources/gmail.js';
 import * as guppy from './sources/guppy.js';
+import { createAuth, loadAuthConfig } from './auth.js';
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 'loopback'); // only the local Caddy proxy is trusted
+app.get('/healthz', (_req, res) => res.json({ ok: true })); // loopback deploy probe, no integration details
+app.use('/api', createAuth(loadAuthConfig(), { secure: process.env.CC_INSECURE_LOCAL !== 'true' }));
 app.use(express.json({ limit: '8mb' })); // logo uploads arrive as base64 data URLs
 
 // Short TTL cache so the client's 2–5 min polling (and StrictMode double
@@ -332,4 +337,9 @@ app.post('/api/guppy/chat', async (req, res) => {
 });
 
 const port = process.env.PORT || 8787;
-app.listen(port, () => console.log(`Command Center API listening on http://localhost:${port} (tz: ${TZ}, sources: notion=${notion.configured()}, gcal=${gcal.configured()}, guppy=${guppy.configured()})`));
+app.use((error, _req, res, _next) => {
+  console.error('[api]', error.message);
+  const status = error.status >= 400 && error.status < 500 ? error.status : 500;
+  res.status(status).json({ error: status === 413 ? 'Request is too large' : status === 400 ? 'Invalid request' : 'Unable to complete request. Please try again.' });
+});
+app.listen(port, '127.0.0.1', () => console.log(`Command Center API listening on http://localhost:${port} (tz: ${TZ}, sources: notion=${notion.configured()}, gcal=${gcal.configured()}, guppy=${guppy.configured()})`));

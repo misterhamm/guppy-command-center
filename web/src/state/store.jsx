@@ -84,6 +84,7 @@ export function StoreProvider({ children }) {
     root.style.zoom = textScale;
     root.style.height = `calc(100vh / ${textScale})`;
     root.style.height = `calc(100dvh / ${textScale})`; // ignored where dvh unsupported
+    return () => { root.style.zoom = ''; root.style.height = ''; };
   }, [textScale]);
   const cycleTextScale = useCallback(() => {
     setTextScaleState(cur => {

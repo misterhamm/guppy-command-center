@@ -29,8 +29,28 @@
 .email-group-heading span { font-size: 11.5px; color: var(--muted); padding-left: 5px; }
 .email-more { margin-top: 9px; }
 .email-section button:focus-visible, .email-links a:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 3px; }
+/* The Email tab is a single list; the Overview retains its card grid. */
+.email-full .email-cards { display: flex; flex-direction: column; gap: 0; border: 1px solid var(--line); border-radius: 10px; }
+.email-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(125px, auto); gap: 3px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 14px; }
+.email-row:first-child { border-radius: 10px 10px 0 0; }
+.email-row:last-child { border-bottom: 0; border-radius: 0 0 10px 10px; }
+.email-row:only-child { border-radius: 10px; }
+.email-row .email-card-top { display: contents; }
+.email-row .email-check { grid-column: 1; grid-row: 1 / span 4; align-self: start; }
+.email-row h3 { grid-column: 2; grid-row: 1; min-width: 0; }
+.email-row .email-bucket { display: none; }
+.email-row .email-sender { grid-column: 2; grid-row: 2; margin: 0; }
+.email-row .email-reason { grid-column: 2; grid-row: 3; margin: 0; }
+.email-row .email-item-meta { grid-column: 2; grid-row: 4; margin: 0; }
+.email-row .email-card-links { grid-column: 3; grid-row: 1 / span 4; align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 190px; text-align: right; }
+.email-row .email-card-links .email-links { flex-direction: column; align-items: flex-end; gap: 0; }
+.email-row .email-check-error { grid-column: 2 / -1; grid-row: 5; }
 @media (max-width: 899px) {
   .email-check { width: 44px; height: 44px; }
+  .email-row { grid-template-columns: 44px minmax(0, 1fr); gap: 4px 10px; padding: 10px; }
+  .email-row .email-card-links { grid-column: 2; grid-row: 5; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; max-width: none; text-align: left; gap: 0 12px; }
+  .email-row .email-card-links .email-links { align-items: flex-start; }
+  .email-row .email-check-error { grid-column: 2; grid-row: 6; }
   .email-full { padding: 4px 16px calc(160px + env(safe-area-inset-bottom, 0px)); }
   .email-full .email-heading { display: none; }
   .email-cards { grid-template-columns: 1fr; }

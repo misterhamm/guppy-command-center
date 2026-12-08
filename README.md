@@ -70,6 +70,10 @@ projects the existing scheduled review's `state.json` and completed-run sender
 metadata under `/root/.hermes/email-review/`; it does not scan Gmail or run the
 triage helper. Only action/read/waiting/optional findings are presented as important,
 not generic retained `hold` mail. Existing closed queues are hidden.
+The Email tab uses one full-width row per message, grouped by disposition, with
+check-off on the left and Gmail/task links on the right on desktop. Actions wrap
+below the summary on mobile; full summaries remain readable. The Overview keeps
+its separate card layout.
 
 Live Notion task status, title and due date override the scheduled snapshot.
 Done/Cancelled and missing/archived tasks stay hidden; manually tracked obligations

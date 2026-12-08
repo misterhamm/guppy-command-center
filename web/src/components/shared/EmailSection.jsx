@@ -15,26 +15,30 @@ export function TaskGmailLinks({ task }) {
   const { emailReview } = useStore();
   return <GmailLinks sources={taskEmailSources(task, emailReview)} />;
 }
-function EmailCard({ item, onOpenTask }) {
+function EmailCard({ item, onOpenTask, row = false }) {
   const { completeEmail, emailCompleting, emailCompletionErrors } = useStore();
   const busy = !!emailCompleting[item.id];
   const error = emailCompletionErrors[item.id];
   const action = item.task ? 'Mark to-do done' : 'Check off email';
-  return <article className="email-card" data-email-id={item.id}>
+  const taskLink = item.task && <button type="button" className="email-text-button" onClick={() => onOpenTask(item.task.id)}>Already in To-do · {item.task.status} ↗</button>;
+  return <article className={`email-card${row ? ' email-row' : ''}`} data-email-id={item.id}>
     <div className="email-card-top">
       <button type="button" className="email-check" disabled={busy} aria-label={`${action}: ${item.title}`} title={item.task ? 'Marks the linked Notion to-do Done. Gmail is unchanged.' : 'Closes this item in email triage. Gmail is unchanged.'} onClick={() => completeEmail(item)}>{busy ? '…' : '✓'}</button>
       <h3>{item.title}</h3>
       <span className={`email-bucket email-bucket-${item.bucket}`}>{EMAIL_GROUPS.find(([key]) => key === item.bucket)?.[1]}</span>
     </div>
     {error && <div className="email-check-error" role="alert">{error}</div>}
-    {item.sender && <div className="email-meta">From: {item.sender}</div>}
-    <p>{item.reason || 'Selected by the scheduled email review.'}</p>
-    <div className="email-meta">
+    {item.sender && <div className="email-meta email-sender">From: {item.sender}</div>}
+    <p className="email-reason">{item.reason || 'Selected by the scheduled email review.'}</p>
+    <div className="email-meta email-item-meta">
       {item.dueISO && <span>Due {item.dueISO}</span>}
       {item.updatedAt && <span>Identified {localTime(item.updatedAt)}</span>}
-      {item.task && <button type="button" className="email-text-button" onClick={() => onOpenTask(item.task.id)}>Already in To-do · {item.task.status} ↗</button>}
+      {!row && taskLink}
     </div>
-    {item.sources?.some(source => gmailHref(source.url)) ? <GmailLinks sources={item.sources} /> : <div className="email-meta">Original Gmail link unavailable</div>}
+    <div className="email-card-links">
+      {row && taskLink}
+      {item.sources?.some(source => gmailHref(source.url)) ? <GmailLinks sources={item.sources} /> : <div className="email-meta">Original Gmail link unavailable</div>}
+    </div>
   </article>;
 }
 
@@ -62,7 +66,7 @@ export default function EmailSection({ overview = false, onOpenTask }) {
       const group = items.filter(item => item.bucket === key);
       return <section key={key} className="email-group" aria-label={label}>
         <h3 className="email-group-heading">{label} <span>{group.length}</span></h3>
-        {group.length ? <div className="email-cards">{group.map(item => <EmailCard key={item.id} item={item} onOpenTask={onOpenTask} />)}</div> : <p className="email-empty">{emailLoading || emailError ? 'Review data unavailable.' : 'None in the current curated list.'}</p>}
+        {group.length ? <div className="email-cards">{group.map(item => <EmailCard key={item.id} item={item} onOpenTask={onOpenTask} row />)}</div> : <p className="email-empty">{emailLoading || emailError ? 'Review data unavailable.' : 'None in the current curated list.'}</p>}
       </section>;
     })}
     {overview && emailItems.length > 5 && <button type="button" className="email-text-button email-more" onClick={() => setView('email')}>See all {emailItems.length} curated items →</button>}

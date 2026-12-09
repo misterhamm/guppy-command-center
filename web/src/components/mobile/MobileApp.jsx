@@ -155,9 +155,9 @@ export default function MobileApp() {
 
         {/* toast */}
         {toast && (
-          <div style={{ position: 'absolute', left: '50%', bottom: 'calc(108px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', background: 'var(--toast-bg)', color: 'var(--toast-text)', fontSize: 12.5, fontWeight: 600, padding: '9px 16px', borderRadius: 99, boxShadow: '0 6px 20px var(--shadow-deep)', zIndex: 60, animation: 'toastIn .18s ease', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 12, maxWidth: '88%' }}>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{toast.msg}</span>
-            {toast.actionLabel && <span onClick={() => { if (toast.action) toast.action(); dismissToast(); }} tabIndex={0} style={{ fontWeight: 800, color: 'var(--toast-accent)', cursor: 'pointer' }}>{toast.actionLabel}</span>}
+          <div className="app-toast" role="status" aria-live="polite" style={{ position: 'absolute', left: '50%', bottom: 'calc(108px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', background: 'var(--toast-bg)', color: 'var(--toast-text)', fontSize: 12.5, fontWeight: 600, padding: '9px 16px', borderRadius: 99, boxShadow: '0 6px 20px var(--shadow-deep)', zIndex: 60, animation: 'toastIn .18s ease', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 12, maxWidth: '88%' }}>
+            <span className="app-toast-message">{toast.msg}</span>
+            {toast.actionLabel && <button type="button" className="app-toast-action" onClick={() => { if (toast.action) toast.action(); dismissToast(); }}>{toast.actionLabel}</button>}
           </div>
         )}
       </div>

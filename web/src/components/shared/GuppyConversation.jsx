@@ -62,7 +62,7 @@ export default function GuppyConversation({ onOpenReference }) {
   const send = async text => { const value=typeof text==='string'?text:guppy.draft; if(value.trim()) { jump(); await guppy.send(value); } };
   return <div className="guppy-conversation" onKeyDown={event => { if(event.key!=='Escape')event.stopPropagation(); }}>
     <div className="guppy-connection" role="status">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</div>
-    <div className="guppy-transcript" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
+    <div className="guppy-transcript cc-scrollbar" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
       {guppy.hasOlder && <p className="guppy-empty">Showing the latest 200 messages. Earlier messages remain saved in Hermes.</p>}
       {!guppy.messages.length && !guppy.running && <p className="guppy-empty">Same GUPPI, right here. Ask about your tasks, calendar, or whatever needs sorting out.</p>}
       {guppy.messages.map((message,index)=><div key={`${message.id}-${index}`} data-message-id={message.id} className={`guppy-message${message.mine?' guppy-mine':''}`}><span className="guppy-sr-only">{message.mine?'You: ':'GUPPI: '}</span><ChatMarkdown text={message.text} onOpenReference={openReference}/></div>)}

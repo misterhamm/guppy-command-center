@@ -61,10 +61,10 @@ test('completed but partial archive remains visible with Retry and Undo after re
   const overview = page.getByRole('region', { name: 'Important email', exact: true });
   await expect(overview.locator('article').filter({ hasText: task.name })).toHaveCount(0);
   await page.reload(); await page.getByRole('button', { name: 'Email', exact: true }).click();
+  await page.locator('.email-archive-history > summary').click();
   const history = page.getByRole('region', { name: 'Recent archive actions', exact: true });
   await expect(history).toContainText('Completed, but some email archives could not be confirmed');
   await history.getByRole('button', { name: 'Retry archive', exact: true }).click();
-  await page.locator('.email-archive-history > summary').click();
   await expect(history).toContainText('Completed. 2 archived');
   expect(calls).toEqual([['archive', 'task:action'], ['retry']]);
 });

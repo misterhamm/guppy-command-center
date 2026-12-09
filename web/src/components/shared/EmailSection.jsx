@@ -45,12 +45,21 @@ function EmailCard({ item, onOpenTask, row = false }) {
   </article>;
 }
 
+function ArchiveAttention() {
+  const { emailArchiveActions, emailArchiveHistoryError, emailArchiveErrors, openArchiveHistory } = useStore();
+  const needsAttention = emailArchiveActions.some(action => action.needsAttention || action.canRetry || action.status === 'undo_partial' || emailArchiveErrors[action.operationId]);
+  if (!needsAttention && !emailArchiveHistoryError) return null;
+  return <div className="email-warning email-archive-attention" role="status">
+    <span>{emailArchiveHistoryError ? 'Archive history is unavailable. Ordinary check-off still works.' : 'Archive needs attention.'}</span>
+    <button type="button" className="email-text-button" onClick={openArchiveHistory}>Review archive actions</button>
+  </div>;
+}
 function ArchiveActivity() {
   const { emailArchiveActions, emailArchiveHistoryError, emailArchiveBusy, emailArchiveErrors, runEmailArchiveAction, refresh } = useStore();
-  if (emailArchiveHistoryError) return <div className="email-warning" role="status">Archive history is unavailable. Ordinary check-off still works. <button type="button" className="email-text-button" onClick={() => refresh({ silent: true })}>Retry archive history</button></div>;
+  if (emailArchiveHistoryError) return <div className="email-warning email-archive-status" role="status">Archive history is unavailable. Ordinary check-off still works. <button type="button" className="email-text-button" onClick={() => refresh({ silent: true })}>Retry archive history</button></div>;
   if (!emailArchiveActions.length) return null;
-  const attention = emailArchiveActions.some(action => action.canRetry || action.status === 'undo_partial');
-  return <details className="email-archive-history" open={attention}>
+  const attention = emailArchiveActions.some(action => action.needsAttention || action.canRetry || action.status === 'undo_partial' || emailArchiveErrors[action.operationId]);
+  return <details className="email-archive-history">
     <summary>Recent archive actions ({emailArchiveActions.length}){attention ? ' · Needs attention' : ''}</summary>
     <section aria-label="Recent archive actions">
       {emailArchiveActions.map(action => <div className="email-archive-activity" key={action.operationId}>
@@ -86,7 +95,7 @@ export default function EmailSection({ overview = false, onOpenTask }) {
       {reviewedAt && <> · Last reviewed <time dateTime={reviewedAt}>{localTime(reviewedAt)}</time></>}
     </div>
     {!overview && <p className="email-explainer">The ✓ completes the item without changing Gmail. Complete &amp; archive also removes its verified source messages from Inbox, preserving read/unread. Undo archive restores those messages without reopening the task.</p>}
-    <ArchiveActivity />
+    <ArchiveAttention />
     {emailLoading && !emailReview && <p role="status">Loading email review…</p>}
     {emailError && <div className="email-warning" role="status">Email review unavailable. {emailReview ? 'Showing the last loaded findings; they may be out of date.' : 'This does not mean your inbox is clear.'} <button type="button" className="email-text-button" onClick={() => refresh({ silent: true })}>Retry email review</button></div>}
     {stale && <div className="email-warning" role="status">The last email review is over 36 hours old. Newer mail may not be reflected here.</div>}
@@ -101,5 +110,6 @@ export default function EmailSection({ overview = false, onOpenTask }) {
     })}
     {overview && emailItems.length > 5 && <button type="button" className="email-text-button email-more" onClick={() => setView('email')}>See all {emailItems.length} curated items →</button>}
     {emailReview && !overview && <div className="email-review-meta">Last scan: {localTime(emailReview.scanStart)} to {localTime(emailReview.scanEnd)}. Includes previously identified items whose completion is not confirmed.</div>}
+    {!overview && <ArchiveActivity />}
   </section>;
 }

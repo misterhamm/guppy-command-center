@@ -19,7 +19,7 @@ export default function Sidebar({ anyFailed }) {
     <button type="button" onClick={cycleTextScale}>Aa Text size · {Math.round(textScale * 100)}%</button>
     <ChangePasswordButton/><SignOutButton/>
   </>;
-  return <aside className={`desktop-nav${navCollapsed ? ' is-collapsed' : ''}`} aria-label="Navigation">
+  return <aside className={`desktop-nav cc-scrollbar${navCollapsed ? ' is-collapsed' : ''}`} aria-label="Navigation">
     <header className="nav-brand"><img src="/guppy.jpg" alt=""/>{!navCollapsed && <strong>Command Center</strong>}</header>
     <button type="button" className="nav-toggle" aria-label={navCollapsed ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!navCollapsed} onClick={() => setNavCollapsed(!navCollapsed)} title={navCollapsed ? 'Expand navigation' : 'Collapse navigation'}><NavIcon name={navCollapsed ? 'expand' : 'collapse'}/>{!navCollapsed && <span>Collapse</span>}</button>
     <nav aria-label="Dashboard views">{nav.map(n => <button type="button" key={n.view} aria-label={n.label} title={navCollapsed ? n.label : undefined} aria-current={view === n.view ? 'page' : undefined} onClick={() => { revealWorkspace(); setView(n.view); setMenu(null); setSelId(null); }}><NavIcon name={n.view}/><span className="nav-label">{n.label}</span>{n.count !== undefined && <span className="nav-count">{n.count}</span>}</button>)}

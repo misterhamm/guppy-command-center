@@ -110,6 +110,8 @@ export default function DesktopApp() {
     qaOpen, setQaOpen, todoQaOpen, setTodoQaOpen
   };
 
+  useEffect(() => { const reveal = () => { if (fullPage) setGuppyOpen(false); }; window.addEventListener('cc-reveal-workspace',reveal); return () => window.removeEventListener('cc-reveal-workspace',reveal); }, [fullPage]);
+
   const anyFailed = tasks.some(t => t.syncFailed);
   const outageTitle = outage === 'notion' ? "Can't reach Notion" : "Can't reach Google Calendar";
   const outageSub = outage === 'notion'
@@ -125,7 +127,7 @@ export default function DesktopApp() {
         <Sidebar anyFailed={anyFailed} />
 
         <div data-main-workspace hidden={fullPage} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', isolation: 'isolate' }}>
-          <div style={{ height: '100%', overflowY: 'auto' }}>
+          <div className="cc-scrollbar" data-main-scroll style={{ height: '100%', overflowY: 'auto' }}>
           {outage && (
             <div style={{ position: 'sticky', top: 0, zIndex: 60, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--red-soft)', borderBottom: '1px solid var(--red)', padding: '8px 26px' }}>
               <span style={{ width: 7, height: 7, borderRadius: 99, background: 'var(--red)', flex: 'none' }} />
@@ -152,10 +154,10 @@ export default function DesktopApp() {
         </div>
 
           {toast && (
-            <div style={{ position: 'fixed', left: '50%', bottom: 26, transform: 'translateX(-50%)', background: 'var(--toast-bg)', color: 'var(--toast-text)', fontSize: 12.5, fontWeight: 600, padding: '9px 16px', borderRadius: 99, boxShadow: '0 6px 20px var(--shadow-deep)', zIndex: 100, animation: 'toastIn .18s ease', display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap' }}>
-              {toast.msg}
+            <div className="app-toast" role="status" aria-live="polite" style={{ position: 'fixed', left: '50%', bottom: 26, transform: 'translateX(-50%)', background: 'var(--toast-bg)', color: 'var(--toast-text)', fontSize: 12.5, fontWeight: 600, padding: '9px 16px', borderRadius: 99, boxShadow: '0 6px 20px var(--shadow-deep)', zIndex: 100, animation: 'toastIn .18s ease', display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap' }}>
+              <span className="app-toast-message">{toast.msg}</span>
               {toast.actionLabel && (
-                <span onClick={() => { if (toast.action) toast.action(); dismissToast(); }} tabIndex={0} style={{ fontWeight: 800, color: 'var(--toast-accent)', cursor: 'pointer' }}>{toast.actionLabel}</span>
+                <button type="button" className="app-toast-action" onClick={() => { if (toast.action) toast.action(); dismissToast(); }}>{toast.actionLabel}</button>
               )}
             </div>
           )}

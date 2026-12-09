@@ -47,6 +47,8 @@ Task/calendar routes select configured adapters automatically. Chat always requi
 - `logic.js` — cadence staleness (`isStale`, `nextLate`), radar severity ordering (`defaultRadarOrder`), **custom-order reconciliation** (`reconcileRadarOrder` slots newly synced projects into the user's saved order by severity — never appends blindly or resets), `parseQuickAdd` (deterministic NL capture, no LLM)
 - `themes.js` — light/dark palettes (kept in sync with the CSS variables in `styles.css`)
 
+Main workspace, mobile content, sidebar, and chat transcript use slim, theme-aware native scrollbars, with a standards fallback and native forced-colors behavior. Collapsed navigation controls are 44px squares with centered SVGs; the chat activity badge is positioned independently so it cannot shift the icon.
+
 Client-side persisted state: theme/text-size preferences, `cc-radar-order`, `cc-sweep-done`, and non-sensitive layout/device metadata described below (localStorage).
 
 ## GUPPI chat
@@ -130,7 +132,7 @@ bound to that obligation, or the audited baseline manifest. If provenance is mis
 the action fails before completion and ordinary check-off remains available.
 
 - `POST /api/email-review/archive`: `{ id }`, never client-supplied message IDs.
-- `GET /api/email-review/archive-actions`: latest ten durable action summaries.
+- `GET /api/email-review/archive-actions`: latest ten durable action summaries plus all unresolved recovery actions, which never age out of the recent-success cap.
 - `POST /api/email-review/archive/:operationId/retry`: `{}`.
 - `POST /api/email-review/archive/:operationId/undo`: `{}`.
 
@@ -141,7 +143,12 @@ these actions. Retries reconcile read-backs and never repeat verified completion
 Already archived messages are not added to Inbox by Undo. Undo only restores Inbox
 membership affected by this operation, preserving subsequent label changes and
 never reopening the completed task/queue. Interrupted or partial archive/restore
-results remain visible in **Recent archive actions**, including after reload/restart.
+results remain available in **Recent archive actions** at the bottom of the Email
+tab, collapsed by default, including after reload/restart. Overview never displays
+the full receipt history. Successful actions show an eight-second notification with
+Undo when available; recovery stays in the durable history after the notification
+expires. Incomplete/error results keep a compact persistent notice with a direct
+link that opens and scrolls to Retry/Undo controls.
 The ordinary check-off continues to have no Gmail effect.
 
 Tests use isolated journals and an explicit fake Gmail transport for label mutations;

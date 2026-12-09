@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile, utimes } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { createEmailArchiveService } from './email-archive.js';
@@ -125,4 +125,14 @@ test('only INBOX is changed by the real Gmail HTTP adapter; arbitrary IDs cannot
   assert.deepEqual(JSON.parse(calls[1][1].body), { addLabelIds: ['INBOX'], removeLabelIds: [] });
   assert.ok(calls.every(([url]) => url.includes('/messages/') && !url.includes('/threads/')));
   assert.throws(() => client.archive('../threads/all'));
+});
+
+test('unresolved archive recovery is retained beyond the ten most recent successes', async t => {
+ const f=await fixture(t);
+ for(let i=0;i<12;i++){
+  const operationId=i.toString(16).padStart(64,'0'),target=path.join(f.options.directory,operationId+'.json');
+  const entry={operationId,itemId:'queue:'+i,title:'History fixture '+i,completion:{ok:true},status:i===0?'partial':'archived',messages:[{status:i===0?'archive_failed':'archived',originalLabels:['INBOX'],attempted:true,error:i===0?'Unconfirmed source':''}]};
+  await writeFile(target,JSON.stringify(entry));await utimes(target,new Date(100000+i*1000),new Date(100000+i*1000));
+ }
+ const actions=await f.service.list();assert.equal(actions.length,11);assert.equal(actions.at(-1).itemId,'queue:0');assert.equal(actions.at(-1).needsAttention,true);assert.deepEqual(f.calls,[]);
 });

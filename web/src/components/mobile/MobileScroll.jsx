@@ -61,7 +61,7 @@ export default function MobileScroll({ children, style }) {
   }, [refresh]);
 
   return (
-    <div ref={ref} style={{ flex: 1, overflowY: 'auto', overscrollBehaviorY: 'contain', ...style }}>
+    <div ref={ref} className="cc-scrollbar" data-main-scroll style={{ flex: 1, overflowY: 'auto', overscrollBehaviorY: 'contain', ...style }}>
       <div style={{ height: pull, overflow: 'hidden', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', transition: dragging ? 'none' : 'height .2s ease', margin: '0 -16px' }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--muted)', padding: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ display: 'inline-block', transform: pull >= TRIGGER ? 'rotate(180deg)' : 'none', transition: 'transform .15s ease' }}>{refreshing ? '↻' : '↓'}</span>

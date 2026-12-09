@@ -114,10 +114,10 @@ export function StoreProvider({ children }) {
   }, []);
 
   // ---- toasts ----
-  const showToast = useCallback((msg, actionLabel, action) => {
+  const showToast = useCallback((msg, actionLabel, action, durationMs) => {
     clearTimeout(toastTimer.current);
     setToast({ msg, actionLabel: actionLabel || '', action: action || null });
-    toastTimer.current = setTimeout(() => setToast(null), actionLabel ? 5000 : 2400);
+    toastTimer.current = setTimeout(() => setToast(null), durationMs ?? (actionLabel ? 5000 : 2400));
   }, []);
   const dismissToast = useCallback(() => { clearTimeout(toastTimer.current); setToast(null); }, []);
 
@@ -190,8 +190,17 @@ export function StoreProvider({ children }) {
     setTasks(s => s.map(t => (t.id === id ? { ...t, ...patch } : t)));
   }, []);
 
+  const openArchiveHistory = useCallback(() => {
+    setView('email');
+    window.dispatchEvent(new Event('cc-reveal-workspace'));
+    requestAnimationFrame(() => {
+      const history = document.querySelector('.email-archive-history');
+      if (history) { history.open = true; history.scrollIntoView({ block: 'center' }); }
+      else document.querySelector('.email-archive-status')?.scrollIntoView({ block: 'center' });
+    });
+  }, []);
   const upsertArchiveAction = useCallback(action => {
-    setEmailArchiveActions(prev => [action, ...prev.filter(row => row.operationId !== action.operationId)].slice(0, 10));
+    setEmailArchiveActions(prev => [action, ...prev.filter(row => row.operationId !== action.operationId)].filter((row,index) => index < 10 || row.needsAttention || row.canRetry || row.status === 'undo_partial'));
   }, []);
   const runEmailArchiveAction = useCallback(async (action, mode) => {
     const key = 'archive:' + action.operationId;
@@ -207,14 +216,17 @@ export function StoreProvider({ children }) {
         if (result.task && isClosedTask(result.task)) patchLocal(result.task.id, { ...result.task, justDone: false, syncFailed: false });
         setEmailReview(prev => prev ? { ...prev, items: prev.items.filter(item => item.id !== result.id) } : prev);
       }
-      showToast(mode === 'undo' ? (result.archiveAction.status === 'undone' ? 'Restored to Inbox. Completion unchanged.' : 'Some messages could not be restored') : (result.archiveAction.status === 'archived' ? 'Email archive verified' : 'Archive incomplete. See recent actions.'));
+      const updated = result.archiveAction;
+      if (mode === 'undo' && updated.status === 'undone') showToast('Restored to Inbox. Completion unchanged.', '', undefined, 8000);
+      else if (mode === 'retry' && updated.status === 'archived') showToast('Email archive verified', updated.canUndo ? 'Undo archive' : '', updated.canUndo ? () => runEmailArchiveAction(updated, 'undo') : undefined, 8000);
+      else showToast('Archive needs attention', 'Review', openArchiveHistory, 8000);
     } catch (error) {
       setEmailArchiveErrors(prev => ({ ...prev, [action.operationId]: error.message || 'Action could not be confirmed' }));
     } finally {
       emailMutationRevision.current++; emailBusyRef.current.delete(key);
       setEmailArchiveBusy(prev => ({ ...prev, [action.operationId]: false }));
     }
-  }, [patchLocal, showToast, upsertArchiveAction]);
+  }, [patchLocal, showToast, upsertArchiveAction, openArchiveHistory]);
 
   // Do not hide an email obligation until the server verifies durable completion.
   const completeEmail = useCallback(async (item, archive = false) => {
@@ -233,7 +245,8 @@ export function StoreProvider({ children }) {
         upsertArchiveAction(result.archiveAction);
         const action = result.archiveAction;
         const message = action.status === 'archived' ? (action.archivedCount ? 'Completed and archived linked email' : 'Completed. Linked email was already out of Inbox.') : 'Completed, but archive is incomplete. See recent actions.';
-        showToast(message, action.canUndo ? 'Undo archive' : '', action.canUndo ? () => runEmailArchiveAction(action, 'undo') : undefined);
+        if (action.status === 'archived') showToast(message, action.canUndo ? 'Undo archive' : '', action.canUndo ? () => runEmailArchiveAction(action, 'undo') : undefined, 8000);
+        else showToast('Archive needs attention', 'Review', openArchiveHistory, 8000);
       } else showToast(result.kind === 'task' ? 'To-do completed' : 'Email checked off');
       return true;
     } catch (error) {
@@ -244,7 +257,7 @@ export function StoreProvider({ children }) {
       emailBusyRef.current.delete(item.id);
       setEmailCompleting(prev => ({ ...prev, [item.id]: false }));
     }
-  }, [patchLocal, showToast, upsertArchiveAction, runEmailArchiveAction]);
+  }, [patchLocal, showToast, upsertArchiveAction, runEmailArchiveAction, openArchiveHistory]);
 
   const writeTask = useCallback(async (id, patch) => {
     patchLocal(id, { ...patch, syncFailed: false });
@@ -490,7 +503,7 @@ export function StoreProvider({ children }) {
     tasks, projects, orderedProjects, calendar, clients,
     emailReview, emailError, emailLoading, emailItems,
     completeEmail, emailCompleting, emailCompletionErrors,
-    emailArchiveActions, emailArchiveHistoryError, emailArchiveBusy, emailArchiveErrors, runEmailArchiveAction,
+    emailArchiveActions, emailArchiveHistoryError, emailArchiveBusy, emailArchiveErrors, runEmailArchiveAction, openArchiveHistory,
     todayISO, nowMin,
     tomorrowISO: addDays(todayISO, 1), nextMonISO: nextMonday(todayISO), nextWeekISO: addDays(todayISO, 7),
     fmtShort,

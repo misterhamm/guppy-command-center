@@ -17,6 +17,7 @@ function publicAction(entry) {
   const failedCount = entry.messages.filter(m => m.error).length;
   return { operationId: entry.operationId, itemId: entry.itemId, title: entry.title, createdAt: entry.createdAt, updatedAt: entry.updatedAt,
     status: entry.status, completed: !!entry.completion?.ok, archivedCount, restoredCount,
+    needsAttention: !entry.completion?.ok || failedCount > 0 || ['prepared', 'archiving', 'partial', 'archive_failed', 'undo_partial'].includes(entry.status) || (!!entry.undoRequested && entry.status !== 'undone'),
     skippedCount: entry.messages.filter(m => m.status === 'skipped').length, failedCount,
     canUndo: entry.messages.some(undoable), canRetry: !entry.undoRequested && (!entry.completion?.ok || failedCount > 0 || ['prepared', 'archiving'].includes(entry.status)), error: entry.error || '' };
 }
@@ -88,8 +89,9 @@ export function createEmailArchiveService({
     list: async () => {
       let names; try { names = await readdir(directory); } catch (error) { if (error.code === 'ENOENT') return []; throw error; }
       const candidates = await Promise.all(names.filter(name => /^[a-f0-9]{64}\.json$/.test(name)).map(async name => ({ name, modified: (await stat(path.join(directory, name))).mtimeMs })));
-      const entries = await Promise.all(candidates.sort((a, b) => b.modified - a.modified).slice(0, 10).map(row => load(row.name.slice(0, -5))));
-      return entries.filter(Boolean).map(publicAction);
+      const entries = await Promise.all(candidates.sort((a, b) => b.modified - a.modified).map(row => load(row.name.slice(0, -5))));
+      // Successful receipts are bounded; unresolved recovery must never age out.
+      return entries.filter(Boolean).map(publicAction).filter((action, index) => index < 10 || action.needsAttention);
     },
     archive: id => serial(async () => {
       const plan = await resolve(id); // read-only provenance preflight, never a thread expansion

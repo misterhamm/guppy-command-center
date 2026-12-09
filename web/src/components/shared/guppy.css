@@ -47,6 +47,12 @@
 .guppy-markdown>:first-child{margin-top:0}
 .guppy-markdown h1{font-size:1.45em}.guppy-markdown h2{font-size:1.3em}.guppy-markdown h3{font-size:1.15em}.guppy-markdown h4,.guppy-markdown h5,.guppy-markdown h6{font-size:1em}
 .guppy-markdown ul,.guppy-markdown ol{margin:.5em 0 .8em;padding-left:1.6em}.guppy-markdown li+li{margin-top:.25em}.guppy-markdown li>p{margin-bottom:.35em}
+/* Explicit in-content bullets do not depend on browser-native ::marker painting. */
+.guppy-markdown ul{list-style:none;padding-left:0}
+.guppy-markdown ul>li{position:relative;padding-left:1.4em}
+.guppy-markdown ul>li::before{content:"•";position:absolute;left:.15em;top:0;color:inherit;font-size:1em;line-height:inherit}
+.guppy-markdown ul>li.task-list-item{padding-left:0}
+.guppy-markdown ul>li.task-list-item::before{content:none}
 .guppy-markdown blockquote{border-left:3px solid currentColor;margin:.7em 0;padding:.2em .8em;opacity:.85}
 .guppy-markdown code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.9em;background:var(--card-alt);color:var(--ink);padding:.12em .3em;border-radius:4px;white-space:break-spaces;overflow-wrap:anywhere}
 .guppy-markdown pre{white-space:pre;overflow-x:auto;max-width:100%;margin:.8em 0;padding:10px 12px;background:var(--card-alt);border:1px solid var(--line2);border-radius:7px;overscroll-behavior-x:contain}

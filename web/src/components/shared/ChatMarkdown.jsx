@@ -28,6 +28,8 @@ function ChatMarkdown({ text, onOpenReference }) {
     // Remote images can be tracking pixels. Keep descriptions without making requests.
     img: ({ alt }) => <span className="guppy-image-description">[Image{alt ? `: ${alt}` : ''}]</span>,
     table: ({ children }) => <div className="guppy-table-scroll"><table>{children}</table></div>,
+    // Preserve list semantics when explicit bullets replace native marker painting.
+    ul: ({ children, className }) => <ul role="list" className={className}>{children}</ul>,
   }}>{text}</ReactMarkdown></div>;
 }
 // Completed history must not be reparsed on every streamed token/activity update.

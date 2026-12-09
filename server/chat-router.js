@@ -1,8 +1,9 @@
 import { Router, json } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { ChatService } from './chat-service.js';
+import { ChatWorkspace } from './chat-workspace.js';
 
-export function createChatRouter({ service = new ChatService(), heartbeatMs = 10000 } = {}) {
+export function createChatRouter({ service = new ChatService(), workspace = new ChatWorkspace(), heartbeatMs = 10000 } = {}) {
   const router = Router();
   router.use(json({ limit: '24kb' }));
   const actionLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 90, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many chat requests. Try again shortly.' } });
@@ -13,8 +14,26 @@ export function createChatRouter({ service = new ChatService(), heartbeatMs = 10
       res.status(status).json({ error: status === 503 ? 'GUPPI is unavailable. Your conversation is saved; reconnect before retrying.' : error.message });
     }
   };
+  router.get('/workspace', run(req => workspace.get(req.session.user.username, req.query.deviceId)));
+  router.put('/workspace', run(req => workspace.put(req.session.user.username, req.body)));
   router.get('/chat', run(req => service.snapshot(req.session.user.username)));
-  router.post('/chat', actionLimit, run(req => service.send(req.session.user.username, req.body || {})));
+  router.post('/chat', actionLimit, run(async req => {
+    const body = req.body || {}, username = req.session.user.username;
+    let draft;
+    if (body.workspace !== undefined) {
+      if (!body.workspace || Object.keys(body.workspace).some(key => !['deviceId','revision'].includes(key)) || !Number.isSafeInteger(body.workspace.revision)) throw Object.assign(new Error('Invalid draft submission.'), {status:400});
+      draft = workspace.get(username, body.workspace.deviceId);
+      if (draft.revision !== body.workspace.revision || draft.text !== body.text) throw Object.assign(new Error('The saved draft changed. Reload it before sending.'), {status:409});
+    }
+    const result = await service.send(username, body);
+    if (!draft) return result;
+    // The confirmed prompt consumes only its exact revision; newer drafts are never erased.
+    try {
+      return { ...result, workspace: workspace.put(username, {deviceId:body.workspace.deviceId,revision:draft.revision,text:'',references:draft.references}) };
+    } catch (error) {
+      return { ...result, workspaceConflict: error.status === 409, draftWarning: 'Message sent, but draft cleanup needs attention. Do not resend the message.' };
+    }
+  }));
   router.post('/stop', actionLimit, run(req => service.stop(req.session.user.username)));
   router.post('/respond', actionLimit, run(req => service.respond(req.session.user.username, req.body || {})));
   router.get('/events', async (req, res) => {

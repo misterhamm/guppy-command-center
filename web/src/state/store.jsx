@@ -45,7 +45,7 @@ function initialTextScale() {
 export function StoreProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [theme, setThemeState] = useState(initialTheme);
-  const [view, setView] = useState('today');
+  const [view, setView] = useState(() => { try { const saved=JSON.parse(localStorage.getItem('cc-mobile-view')); return window.matchMedia('(max-width: 820px)').matches && saved?.view === 'chat' ? 'chat' : 'today'; } catch { return 'today'; } });
   const [tasks, setTasks] = useState([]);
   const [emailReview, setEmailReview] = useState(null);
   const [emailError, setEmailError] = useState(false);

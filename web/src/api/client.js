@@ -4,10 +4,10 @@
 let sessionRevision = 0;
 export const advanceSessionRevision = () => ++sessionRevision;
 
-async function req(method, path, body) {
+async function req(method, path, body, keepalive = false) {
   const revision = sessionRevision;
   const res = await fetch('/api' + path, {
-    method,
+    method, keepalive,
     credentials: 'same-origin',
     cache: 'no-store',
     headers: body ? { 'content-type': 'application/json' } : undefined,
@@ -48,6 +48,8 @@ export const api = {
   getCalendar: () => req('GET', '/calendar'),
   getLogos: () => req('GET', '/logos'),
   uploadLogo: (projectId, dataUrl) => req('POST', '/logos', { projectId, dataUrl }),
+  guppyWorkspace: deviceId => req('GET', '/guppy/workspace?deviceId=' + encodeURIComponent(deviceId)),
+  saveGuppyWorkspace: body => req('PUT', '/guppy/workspace', body, true),
   guppyHistory: () => req('GET', '/guppy/chat'),
   guppySend: body => req('POST', '/guppy/chat', body),
   guppyStop: () => req('POST', '/guppy/stop', {}),

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import AskGuppyButton from '../shared/AskGuppyButton.jsx';
 import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
 import { TaskGmailLinks } from '../shared/EmailSection.jsx';
@@ -66,7 +67,7 @@ export default function EditDrawer() {
 
   return (
     <div
-      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 340, background: 'var(--card)', borderLeft: '1px solid var(--line2)', boxShadow: '-8px 0 28px var(--shadow)', padding: '18px 20px', zIndex: 85, animation: 'panelIn .18s ease', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
+      style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: 'min(340px, 100%)', background: 'var(--card)', borderLeft: '1px solid var(--line2)', boxShadow: '-8px 0 28px var(--shadow)', padding: '18px 20px', zIndex: 85, animation: 'panelIn .18s ease', overflowY: 'auto', display: 'flex', flexDirection: 'column' }}
       onClick={e => e.stopPropagation()}
       onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save(); }}
     >
@@ -75,6 +76,7 @@ export default function EditDrawer() {
         <span onClick={closeDrawer} tabIndex={0} style={{ color: 'var(--muted)', fontSize: 15, cursor: 'pointer', padding: '2px 6px' }}>✕</span>
       </div>
 
+      <div style={{marginBottom:12}}><AskGuppyButton reference={{type:'task',id:d.id,title:d.name}}/></div>
       <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: '.04em', marginBottom: 4 }}>TASK NAME</div>
       <input value={d.name} onChange={e => set({ name: e.target.value })} style={{ width: '100%', border: '1px solid var(--line2)', borderRadius: 8, padding: '9px 11px', fontSize: 13.5, fontWeight: 600, color: 'var(--ink)', marginBottom: 12, outlineColor: 'var(--green)', background: 'var(--card-alt)' }} />
 

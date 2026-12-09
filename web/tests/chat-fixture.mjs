@@ -27,6 +27,7 @@ export function chatFixture() {
     stop: async () => { timers.forEach(clearTimeout); complete('Stopped by you.'); return { ok: true }; },
     respond: async (_username, body) => { emit({ type: 'settled', id: body.id }); complete('Fixture answer received: ' + (body.choice || body.answer)); return { ok: true }; },
     reset: () => { timers.forEach(clearTimeout); timers = []; messages = []; prompts = []; running = false; context = null; },
+    seed: rows => { messages = rows; running = false; prompts = []; emit({type:'snapshot',...snapshot()}); },
     inspect: () => ({ ...snapshot(), context, listeners: events.listenerCount('update') }),
     disconnect: () => emit({ type: 'disconnected' }),
   };

@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.js';
+import { useAuth } from './auth.jsx';
+import { useChatWorkspace } from './chat-workspace.js';
 
 const initial = { messages: [], partial: '', prompts: [], running: false, connected: false, activity: '', error: '', hasOlder: false };
 export function useGuppyChat(context) {
   const [state, setState] = useState(initial);
   const [active, setActive] = useState(false);
+  const workspace = useChatWorkspace(active);
+  const [openRequest, setOpenRequest] = useState(0);
+  const { session } = useAuth();
+  const readingKey = 'cc-reading-position:' + session.user.username;
+  const readingPosition = useRef(null);
+  if (readingPosition.current === null) { try { readingPosition.current = JSON.parse(sessionStorage.getItem(readingKey)) || { atBottom: true }; } catch { readingPosition.current = { atBottom: true }; } }
+  const saveReadingPosition = useCallback(value => { readingPosition.current = value; try { sessionStorage.setItem(readingKey, JSON.stringify(value)); } catch { /* metadata only, optional */ } }, [readingKey]);
+  useEffect(() => () => { try { sessionStorage.removeItem(readingKey); } catch { /* no sensitive storage */ } }, [readingKey]);
+  const openChat = useCallback(reference => { if (reference) workspace.attachReference(reference); setActive(true); setOpenRequest(n => n + 1); }, [workspace.attachReference]);
   const [revision, setRevision] = useState(0);
   const contextRef = useRef(context); contextRef.current = context;
   const posting = useRef(false);
@@ -43,13 +54,18 @@ export function useGuppyChat(context) {
     return () => { alive = false; clearInterval(timer); };
   }, [active, state.running, snapshot]);
   const send = async (text, extra = {}) => {
-    if (!text.trim() || posting.current || !state.connected || state.running) return false;
+    if (typeof text !== 'string' || !text.trim() || posting.current || !state.connected || state.running || !workspace.workspaceReady) return false;
     posting.current = true;
     setState(old => ({ ...old, running: true, error: '', activity: 'Sending…' }));
+    let ticket;
     try {
-      await api.guppySend({ text, submissionId: crypto.randomUUID(), context: { ...contextRef.current, ...extra } });
+      ticket = await workspace.beginSubmit();
+      if (!ticket) { setState(old => ({ ...old, running: false })); return false; }
+      const result = await api.guppySend({ text, submissionId: crypto.randomUUID(), workspace: text === ticket.text ? {deviceId:ticket.deviceId,revision:ticket.revision} : undefined, context: { ...contextRef.current, ...extra, references: workspace.currentDraft.current.references } });
+      await workspace.finishSubmit(ticket,result,text);
       return true;
     } catch (error) {
+      if (ticket) await workspace.finishSubmit(ticket,null,text);
       if (mounted.current) setState(old => ({ ...old, running: false, error: error.status ? error.message : 'Unable to confirm delivery. Reconnect to check your saved conversation before sending again.' }));
       return false;
     } finally { posting.current = false; }
@@ -58,6 +74,6 @@ export function useGuppyChat(context) {
     try { await fn(); if (mounted.current) setState(old => ({ ...old, error: '' })); }
     catch (error) { if (mounted.current) setState(old => ({ ...old, error: error.message })); }
   };
-  return { ...state, connect: useCallback(() => setActive(true), []), reconnect: () => setRevision(value => value + 1), send,
+  return { ...state, ...workspace, openChat, openRequest, readingPosition, saveReadingPosition, connect: useCallback(() => setActive(true), []), reconnect: () => setRevision(value => value + 1), send,
     stop: () => action(api.guppyStop), respond: body => action(() => api.guppyRespond(body)) };
 }

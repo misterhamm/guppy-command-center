@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ChatWorkspace } from '../../server/chat-workspace.js';
 import express from '../../server/node_modules/express/index.js';
 import session from '../../server/node_modules/express-session/index.js';
 import bcrypt from '../../server/node_modules/bcryptjs/index.js';
@@ -11,11 +15,15 @@ app.use('/api', createAuth({
   username: 'chris', passwordHash: bcrypt.hashSync('browser-test-only', 4),
   sessionSecret: 'b'.repeat(64), origin: 'http://127.0.0.1:8799',
 }, { store: new session.MemoryStore(), secure: false, loginLimit: 100, passwordLimit: 100, persistPasswordHash: async () => {} }));
+const workspaceDirectory = mkdtempSync(path.join(os.tmpdir(), 'cc-browser-workspace-'));
+const workspace = new ChatWorkspace({ directory: workspaceDirectory });
+process.on('exit', () => rmSync(workspaceDirectory, {recursive:true,force:true}));
 const chat = chatFixture();
-app.use('/api/guppy', createChatRouter({ service: chat, heartbeatMs: 100 }));
+app.use('/api/guppy', createChatRouter({ service: chat, workspace, heartbeatMs: 100 }));
 app.use(express.json());
 app.post('/api/__test/chat/reset', (_req, res) => { chat.reset(); res.json({ ok: true }); });
 app.post('/api/__test/chat/disconnect', (_req, res) => { chat.disconnect(); res.json({ ok: true }); });
+app.post('/api/__test/chat/seed', (req,res) => { chat.seed(req.body.messages); res.json({ok:true}); });
 app.get('/api/__test/chat/state', (_req, res) => res.json(chat.inspect()));
 app.get('/api/tasks', (_req, res) => res.json({ tasks: buildTasks(), source: 'test-fixture' }));
 app.get('/api/email-review', (_req, res) => res.json({ source: 'test-fixture', items: [], reviewedAt: new Date().toISOString(), scanStart: null, scanEnd: null, pending: false }));

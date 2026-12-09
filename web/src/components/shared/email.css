@@ -1,5 +1,5 @@
 .email-section { margin: 18px 0 24px; min-width: 0; }
-.email-full { padding: 22px 94px 90px 26px; margin: 0; }
+.email-full { padding: 22px 26px 90px; margin: 0; }
 .email-heading, .email-card-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
 .email-heading { justify-content: space-between; margin-bottom: 6px; }
 .email-heading h2 { margin: 0; font-size: 18px; font-weight: 800; }

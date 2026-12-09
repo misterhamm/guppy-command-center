@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import AskGuppyButton from '../shared/AskGuppyButton.jsx';
 import { useStore } from '../../state/store.jsx';
-import GuppyConversation from '../shared/GuppyConversation.jsx';
 import { TaskGmailLinks } from '../shared/EmailSection.jsx';
 import { useMob } from './MobileApp.jsx';
 import { taskView, eventKind, eventView } from '../../lib/enrich.js';
@@ -40,7 +40,6 @@ export default function Sheets() {
     if (item.type === 'task') return 'Edit task';
     if (item.type === 'actions') return 'Quick actions';
     if (item.type === 'qa') return 'Add task';
-    if (item.type === 'guppy') return 'GUPPI';
     if (item.type === 'event') { const e = findEvent(calendar, item.id); return e ? e.title.replace(/^\s*\[?placeholder\]?\s*[:\-]?\s*/i, '') : 'Event'; }
     if (item.type === 'project') { const p = projects.find(x => x.id === item.id); return p ? p.name : 'Project'; }
     return '';
@@ -144,7 +143,7 @@ export default function Sheets() {
             </div>
           </>
         )}
-        <div style={{ marginBottom: 10 }}><TaskGmailLinks task={dr} /></div>
+        <div style={{ marginBottom: 10 }}><TaskGmailLinks task={dr} /><AskGuppyButton reference={{type:'task',id:dr.id,title:dr.name}}/></div>
         <Kicker>NOTES</Kicker>
         <textarea ref={notesRef} value={dr.notes || ''} onChange={e => set({ notes: e.target.value })} style={{ width: '100%', border: '1px solid var(--line2)', borderRadius: 9, padding: '10px 12px', fontSize: 13, color: 'var(--soft)', minHeight: 64, marginBottom: 16, lineHeight: 1.45, resize: 'vertical', outlineColor: 'var(--green)', background: 'var(--card-alt)' }} />
         {drSync === 'failed' && (
@@ -304,6 +303,7 @@ export default function Sheets() {
         </div>
         <div style={{ fontWeight: 800, color: 'var(--muted)', fontSize: 10.5, letterSpacing: '.04em', marginTop: 14 }}>AGENDA</div>
         <div style={{ fontSize: 13.5, color: 'var(--ink)', lineHeight: 1.5, marginTop: 4 }}>{ev.agenda}</div>
+        <AskGuppyButton reference={{type:'event',id:ev.id,title:ev.title}}/>
         <div onClick={() => { qaPrefill(projectsEnabled ? { client: ev.client || '', project: ev.project || '' } : {}); closeAll(); push({ type: 'qa' }); }} tabIndex={0} style={{ marginTop: 14, border: '1.5px dashed var(--green)', borderRadius: 10, padding: '11px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer', opacity: 0.9 }}>+ Add task from this meeting</div>
         {projectsEnabled && !!ev.project && (
           <div onClick={() => { const p = projects.find(x => x.name === ev.project); if (p) push({ type: 'project', id: p.id }); }} tabIndex={0} style={{ marginTop: 8, border: '1px solid var(--line2)', borderRadius: 10, padding: '11px 12px', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer' }}>Open project: {ev.project} →</div>
@@ -374,12 +374,11 @@ export default function Sheets() {
     );
   }
 
-  if (top.type === 'guppy') content = <GuppyConversation selectedTask={below?.type === 'task' ? tasks.find(task => task.id === below.id) : undefined} />;
 
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 50 }}>
       <div onClick={closeAll} style={{ position: 'absolute', inset: 0, background: 'rgba(18,16,12,.42)' }} />
-      <div className={top.type === 'guppy' ? 'guppy-mobile-sheet' : undefined} onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', background: 'var(--card)', borderRadius: '20px 20px 0 0', animation: 'sheetUp .22s ease', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', background: 'var(--card)', borderRadius: '20px 20px 0 0', animation: 'sheetUp .22s ease', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ flex: 'none', display: 'grid', placeItems: 'center', padding: '8px 0 2px' }}>
           <span style={{ width: 38, height: 4.5, borderRadius: 99, background: 'var(--box-border)' }} />
         </div>
@@ -388,9 +387,9 @@ export default function Sheets() {
             <span onClick={pop} tabIndex={0} style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer', padding: '4px 6px 4px 0', whiteSpace: 'nowrap' }}>← {label(below)}</span>
           )}
           <span style={{ fontSize: 15, fontWeight: 800, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label(top)}</span>
-          <button type="button" aria-label={top.type === 'guppy' ? 'Close GUPPI chat' : 'Close sheet'} onClick={closeAll} style={{ border: 0, background: 'transparent', color: 'var(--muted)', fontSize: 16, cursor: 'pointer', minWidth: 44, minHeight: 44 }}>✕</button>
+          <button type="button" aria-label="Close sheet" onClick={closeAll} style={{ border: 0, background: 'transparent', color: 'var(--muted)', fontSize: 16, cursor: 'pointer', minWidth: 44, minHeight: 44 }}>✕</button>
         </div>
-        <div className={top.type === 'guppy' ? 'guppy-mobile-content' : undefined} style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 18px calc(26px + env(safe-area-inset-bottom, 0px))' }}>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '14px 18px calc(26px + env(safe-area-inset-bottom, 0px))' }}>
           {content}
         </div>
       </div>

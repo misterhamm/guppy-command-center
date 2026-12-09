@@ -1,4 +1,5 @@
 import React from 'react';
+import AskGuppyButton from './AskGuppyButton.jsx';
 import { useStore } from '../../state/store.jsx';
 import { EMAIL_GROUPS, gmailHref, taskEmailSources } from '../../lib/email.js';
 import './email.css';
@@ -36,6 +37,7 @@ function EmailCard({ item, onOpenTask, row = false }) {
       {!row && taskLink}
     </div>
     <div className="email-card-links">
+      <AskGuppyButton reference={{type:'email',id:item.id,title:item.title}}/>
       {row && taskLink}
       <button type="button" className="email-archive-button" disabled={busy || emailArchiveHistoryError} aria-label={`Complete and archive: ${item.title}`} title="Completes this item and archives only its verified source messages. Read/unread stays unchanged." onClick={() => completeEmail(item, true)}>Complete &amp; archive</button>
       {item.sources?.some(source => gmailHref(source.url)) ? <GmailLinks sources={item.sources} /> : <div className="email-meta">Original Gmail link unavailable</div>}

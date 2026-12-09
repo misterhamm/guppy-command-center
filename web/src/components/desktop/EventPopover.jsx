@@ -1,4 +1,5 @@
 import React from 'react';
+import AskGuppyButton from '../shared/AskGuppyButton.jsx';
 import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
 import { findEvent, currentAndNext, todayEvents } from '../../lib/calendar.js';
@@ -23,6 +24,7 @@ export default function EventPopover() {
           {v.hasTag && <span style={{ fontSize: 10, fontWeight: 800, color: v.tagColor, background: v.tagBg, padding: '2px 7px', borderRadius: 4, letterSpacing: '.03em' }}>{v.tag}</span>}
           <span onClick={() => setEvId(null)} tabIndex={0} style={{ color: 'var(--muted)', fontSize: 15, padding: '2px 6px', cursor: 'pointer' }}>✕</span>
         </div>
+        <AskGuppyButton reference={{type:'event',id:ev.id,title:ev.title}} onAttach={()=>setEvId(null)}/>
         <div style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 600, marginTop: 1 }}>
           {ev.dayLabel} · <span style={{ fontVariantNumeric: 'tabular-nums' }}>{v.time}</span>
         </div>

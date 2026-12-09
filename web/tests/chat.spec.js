@@ -36,7 +36,7 @@ for (const width of [1360, 390, 320]) {
     await expect(page.getByText('Saved fixture reply: hello from browser', { exact: false })).toBeVisible();
     expect(await page.evaluate(() => Object.entries(localStorage).filter(([key,value]) => /chat|guppy|token|session/i.test(key) || value.includes('hello from browser')))).toEqual([]);
     const stored = await (await page.request.get('/api/__test/chat/state')).json();
-    expect(stored.context.view).toBe('today');
+    expect(stored.context.view).toBe(width <= 820 ? 'chat' : 'today');
     await page.getByRole('button', { name: 'Close GUPPI chat', exact: true }).click();
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Message GUPPI' })).toHaveCount(0);

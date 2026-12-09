@@ -10,6 +10,8 @@ import EditDrawer from './EditDrawer.jsx';
 import ProjectPopover from './ProjectPopover.jsx';
 import EventPopover from './EventPopover.jsx';
 import GuppyPanel from './GuppyPanel.jsx';
+import { findEvent } from '../../lib/calendar.js';
+function layoutPrefs() { try { return JSON.parse(localStorage.getItem('cc-layout')) || {}; } catch { return {}; } }
 
 const DeskCtx = createContext(null);
 export const useDesk = () => useContext(DeskCtx);
@@ -23,7 +25,25 @@ export default function DesktopApp() {
   const [drawerTask, setDrawerTask] = useState(null);// working copy in the drawer
   const [expId, setExpId] = useState(null);          // expanded project popover
   const [evId, setEvId] = useState(null);            // event popover
-  const [guppyOpen, setGuppyOpen] = useState(false);
+  const [guppyOpen, setGuppyOpen] = useState(() => view === 'chat' || layoutPrefs().open === true);
+  const [navCollapsed, setNavCollapsed] = useState(() => layoutPrefs().collapsed === true);
+  const [chatFull, setChatFull] = useState(() => view === 'chat' || layoutPrefs().full === true);
+  const [chatWidth, setChatWidth] = useState(() => { const width = layoutPrefs().width; return Number.isFinite(width) ? Math.max(320, Math.min(640, width)) : 380; });
+  const shell = useRef(null), [shellWidth, setShellWidth] = useState(0);
+  useEffect(() => { const observer = new ResizeObserver(([entry]) => setShellWidth(entry.contentRect.width)); observer.observe(shell.current); return () => observer.disconnect(); }, []);
+  const maxChatWidth = Math.min(640, shellWidth - (navCollapsed ? 64 : 210) - 580 - 8);
+  const dockFits = maxChatWidth >= 320;
+  const fullPage = guppyOpen && (chatFull || !dockFits || view === 'chat');
+  useEffect(() => { try { localStorage.setItem('cc-layout', JSON.stringify({ collapsed: navCollapsed, open: guppyOpen, full: chatFull, width: chatWidth })); } catch { /* layout metadata only */ } }, [navCollapsed, guppyOpen, chatFull, chatWidth]);
+  const seenOpenRequest = useRef(store.guppy.openRequest);
+  useEffect(() => { if (store.guppy.openRequest > seenOpenRequest.current) { seenOpenRequest.current = store.guppy.openRequest; setGuppyOpen(true); } }, [store.guppy.openRequest]);
+  const revealWorkspace = () => { if (fullPage) { setGuppyOpen(false); setChatFull(false); if (view === 'chat') setView('today'); } };
+  const openReference = ref => {
+    if (ref.type === 'task' && tasks.some(task => task.id === ref.id)) { revealWorkspace(); setView('todo'); openDrawer(ref.id); }
+    else if (ref.type === 'event' && findEvent(store.calendar, ref.id)) { revealWorkspace(); setView('calendar'); setEvId(ref.id); }
+    else if (ref.type === 'email' && store.emailItems.some(item => item.id === ref.id)) { revealWorkspace(); setView('email'); requestAnimationFrame(() => [...document.querySelectorAll('[data-email-id]')].find(el => el.dataset.emailId === ref.id)?.scrollIntoView({ block:'center' })); }
+    else showToast('That item is no longer in the current dashboard.');
+  };
   const [qaOpen, setQaOpen] = useState(false);       // Today quick-add expanded
   const [todoQaOpen, setTodoQaOpen] = useState(false);
   const listIdsRef = useRef([]);
@@ -47,6 +67,7 @@ export default function DesktopApp() {
       const tag = (e.target.tagName || '').toUpperCase();
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       if (e.key === 'Escape') {
+        if (fullPage) { setGuppyOpen(false); if(view==='chat')setView('today'); return; }
         if (menu) return setMenu(null);
         if (drawerTask) return setDrawerTask(null);
         if (expId) return setExpId(null);
@@ -55,7 +76,7 @@ export default function DesktopApp() {
         if (qaOpen || todoQaOpen) { setQaOpen(false); setTodoQaOpen(false); }
         return;
       }
-      if (typing) return;
+      if (typing || fullPage || ['BUTTON','A','SUMMARY'].includes(tag) || e.target.isContentEditable) return;
       if (e.key === '/') {
         e.preventDefault();
         if (view === 'todo') setTodoQaOpen(true);
@@ -76,13 +97,13 @@ export default function DesktopApp() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [menu, drawerTask, expId, evId, guppyOpen, qaOpen, todoQaOpen, selId, view, setView, openDrawer, store]);
+  }, [menu, drawerTask, expId, evId, guppyOpen, fullPage, qaOpen, todoQaOpen, selId, view, setView, openDrawer, store]);
 
   const desk = {
     menu, setMenu, selId, setSelId, listIdsRef,
     openDrawer, drawerTask, setDrawerTask, closeDrawer,
     expId, setExpId, evId, setEvId,
-    guppyOpen, setGuppyOpen,
+    guppyOpen, setGuppyOpen, navCollapsed, setNavCollapsed, revealWorkspace,
     qaOpen, setQaOpen, todoQaOpen, setTodoQaOpen
   };
 
@@ -94,13 +115,14 @@ export default function DesktopApp() {
 
   return (
     <DeskCtx.Provider value={desk}>
-      <div
+      <div ref={shell}
         style={{ display: 'flex', height: '100%', overflow: 'hidden', background: 'var(--paper)', color: 'var(--ink)' }}
         onClick={() => { if (menu) setMenu(null); }}
       >
         <Sidebar anyFailed={anyFailed} />
 
-        <div style={{ flex: 1, minWidth: 0, overflowY: 'auto', position: 'relative' }}>
+        <div data-main-workspace hidden={fullPage} style={{ flex: 1, minWidth: 0, overflow: 'hidden', position: 'relative', isolation: 'isolate' }}>
+          <div style={{ height: '100%', overflowY: 'auto' }}>
           {outage && (
             <div style={{ position: 'sticky', top: 0, zIndex: 60, display: 'flex', alignItems: 'center', gap: 10, background: 'var(--red-soft)', borderBottom: '1px solid var(--red)', padding: '8px 26px' }}>
               <span style={{ width: 7, height: 7, borderRadius: 99, background: 'var(--red)', flex: 'none' }} />
@@ -120,10 +142,11 @@ export default function DesktopApp() {
           {projectsEnabled && view === 'projects' && <ProjectsView />}
           {view === 'calendar' && <CalendarView />}
 
+          </div>
           {drawerTask && <EditDrawer />}
           {projectsEnabled && expId && <ProjectPopover />}
           {evId && <EventPopover />}
-          <GuppyPanel />
+        </div>
 
           {toast && (
             <div style={{ position: 'fixed', left: '50%', bottom: 26, transform: 'translateX(-50%)', background: 'var(--toast-bg)', color: 'var(--toast-text)', fontSize: 12.5, fontWeight: 600, padding: '9px 16px', borderRadius: 99, boxShadow: '0 6px 20px var(--shadow-deep)', zIndex: 100, animation: 'toastIn .18s ease', display: 'flex', alignItems: 'center', gap: 12, whiteSpace: 'nowrap' }}>
@@ -133,7 +156,7 @@ export default function DesktopApp() {
               )}
             </div>
           )}
-        </div>
+        {guppyOpen && <GuppyPanel fullPage={fullPage} dockFits={dockFits} width={Math.min(chatWidth, maxChatWidth)} maxWidth={maxChatWidth} onWidth={setChatWidth} onFull={() => { setChatFull(!fullPage); if (view === 'chat') setView('today'); }} onClose={() => { setGuppyOpen(false); if (view === 'chat') setView('today'); }} onOpenReference={openReference} />}
       </div>
     </DeskCtx.Provider>
   );

@@ -10,7 +10,7 @@ Built from the design handoff in [`design_handoff_command_center/`](design_hando
 - **`server/`** — small Node/Express API that the SPA talks to:
   - `GET /api/tasks` · `POST /api/tasks` · `PATCH /api/tasks/:id`
   - `GET /api/projects` (read-only)
-  - `GET /api/calendar` (this week + next week, Mon–Fri)
+  - `GET /api/calendar` (this week + next week, Mon–Sun)
   - `GET /api/guppy/chat` · `POST /api/guppy/chat` · `GET /api/guppy/events` (SSE) · `POST /api/guppy/stop` · `POST /api/guppy/respond`
   - `GET /api/health`
 - **`design_handoff_command_center/`** — the design reference (prototypes, screenshots, seed data). Not production code.
@@ -34,7 +34,7 @@ The deployed API selects configured adapters automatically. Unconfigured adapter
 | Source | Adapter | Wire-up |
 | --- | --- | --- |
 | Notion (tasks + projects) | `server/sources/notion.js` | Set `NOTION_TOKEN` + DB ids; normalize "Master To Do" and "Project Check-ins" into the shapes in `mockData.js`. Personal-mode fields such as Area, Energy, Estimate, and Context are optional and discovered at runtime. |
-| Google Calendar (read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
+| Google Calendar (read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Both weeks include Monday through Sunday, using dashboard-timezone midnight boundaries and all Google result pages. Timed events only; all-day entries remain excluded. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
 | GUPPI / Hermes chat | `server/hermes-rpc.js`, `server/chat-service.js` | Uses the existing default-profile Hermes native gateway over loopback, with single-use tickets obtained server-side through `hermes gateway attach --json`. Same configured agent, memory and tools; a dedicated Command Center conversation, separate from Telegram. No canned fallback. |
 
 Task/calendar routes select configured adapters automatically. Chat always requires the real local Hermes gateway and returns an explicit unavailable error if it cannot connect.

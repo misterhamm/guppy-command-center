@@ -91,7 +91,7 @@ export function buildCalendar() {
   const dow = dowOf(today); // 0 Sun … 6 Sat
   const monday = addDays(today, dow === 0 ? -6 : 1 - dow);
   const week = (startIso, eventsByDay, keyPrefix) =>
-    [0, 1, 2, 3, 4].map(i => {
+    [0, 1, 2, 3, 4, 5, 6].map(i => {
       const iso = addDays(startIso, i);
       return { iso, events: (eventsByDay[i] || []).map(e => ({ ...e, id: keyPrefix + e.id })) };
     });

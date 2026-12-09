@@ -25,13 +25,13 @@ export default function MobileCalendar() {
       </div>
 
       {days.map(day => (
-        <React.Fragment key={day.iso}>
+        <section className="calendar-day" data-calendar-day={day.iso} aria-label={day.label} key={day.iso}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
             <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.05em', color: day.labelColor }}>{day.label}</span>
             {day.isToday && <span style={{ fontSize: 9.5, fontWeight: 800, color: '#fff', background: 'var(--green)', padding: '1px 6px', borderRadius: 4, letterSpacing: '.04em' }}>TODAY</span>}
           </div>
           <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, marginBottom: 14, overflow: 'hidden' }}>
-            {day.empty && <div style={{ padding: '13px 14px', fontSize: 12.5, color: 'var(--muted)' }}>No meetings — clear day.</div>}
+            {day.empty && <div style={{ padding: '13px 14px', fontSize: 12.5, color: 'var(--muted)' }}>No timed events.</div>}
             {day.events.map(ev => (
               <div key={ev.id} onClick={() => push({ type: 'event', id: ev.id })} tabIndex={0} style={{ display: 'flex', gap: 10, padding: '11px 14px', borderBottom: '1px solid var(--line-soft)', minHeight: 48, opacity: ev.opacity, background: ev.bg, borderLeft: '3px solid ' + ev.rail, cursor: 'pointer', alignItems: 'center' }}>
                 <div style={{ width: 78, flex: 'none', fontSize: 12, fontWeight: 700, color: ev.timeColor, fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}>{ev.time}</div>
@@ -47,7 +47,7 @@ export default function MobileCalendar() {
               </div>
             ))}
           </div>
-        </React.Fragment>
+        </section>
       ))}
     </MobileScroll>
   );

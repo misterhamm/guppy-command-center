@@ -4,13 +4,13 @@
 // GOOGLE_TOKEN_PATH (path to personal OAuth token JSON).
 // Falls back to /root/.hermes/google_token.json.
 //
-// Serves this week + next week (Mon–Fri) in the same shape as
+// Serves this week + next week (Mon–Sun) in the same shape as
 // mockData.buildCalendar. All-day events are skipped. Events titled
 // "Placeholder: …" get tag PLACEHOLDER. Conferencing links are extracted.
 
 import fs from 'node:fs';
 import { JWT } from 'google-auth-library';
-import { isoInTz, minutesInTz, mondayOfThisWeekISO, addDaysISO } from '../tz.js';
+import { isoInTz, minutesInTz, mondayOfThisWeekISO, addDaysISO, midnightInTz } from '../tz.js';
 
 const tokenPath = () => process.env.GOOGLE_TOKEN_PATH || '/root/.hermes/google_token.json';
 const keyPath = () => process.env.GOOGLE_SERVICE_ACCOUNT_KEY || process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -192,8 +192,8 @@ function normalizeEvent(ev) {
 
 export async function getCalendar() {
   const mondayISO = mondayOfThisWeekISO();
-  const timeMin = new Date(mondayISO + 'T00:00:00-12:00').toISOString();
-  const timeMax = new Date(addDaysISO(mondayISO, 12) + 'T00:00:00+12:00').toISOString();
+  const timeMin = midnightInTz(mondayISO);
+  const timeMax = midnightInTz(addDaysISO(mondayISO, 14)); // exclusive third Monday
 
   const url = new URL('https://www.googleapis.com/calendar/v3/calendars/' + encodeURIComponent(process.env.GOOGLE_CALENDAR_ID) + '/events');
   url.searchParams.set('timeMin', timeMin);
@@ -202,9 +202,16 @@ export async function getCalendar() {
   url.searchParams.set('orderBy', 'startTime');
   url.searchParams.set('maxResults', '250');
 
-  const data = await calendarRequest(url);
-  const items = (data.items || [])
-    .filter(ev => ev.status !== 'cancelled' && ev.start && ev.start.dateTime);
+  const allItems = [], seenTokens = new Set();
+  for (;;) {
+    const data = await calendarRequest(new URL(url));
+    allItems.push(...(data.items || []));
+    if (!data.nextPageToken) break;
+    if (seenTokens.has(data.nextPageToken) || seenTokens.size >= 100) throw new Error('Calendar pagination repeated or exceeded safe page token limit');
+    seenTokens.add(data.nextPageToken);
+    url.searchParams.set('pageToken', data.nextPageToken);
+  }
+  const items = allItems.filter(ev => ev.status !== 'cancelled' && ev.start && ev.start.dateTime);
 
   const byDay = {};
   for (const ev of items) {
@@ -212,7 +219,7 @@ export async function getCalendar() {
     (byDay[iso] = byDay[iso] || []).push(normalizeEvent(ev));
   }
 
-  const week = offset => [0, 1, 2, 3, 4].map(i => {
+  const week = offset => [0, 1, 2, 3, 4, 5, 6].map(i => {
     const iso = addDaysISO(mondayISO, offset * 7 + i);
     return { iso, events: (byDay[iso] || []).sort((a, b) => a.startMin - b.startMin) };
   });

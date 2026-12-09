@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+// Headless Chromium hides scrollbar painting by default; exercise the actual chrome.
+test.use({launchOptions:{ignoreDefaultArgs:['--hide-scrollbars']}});
 const origin='http://127.0.0.1:8799';
 const item={id:'queue:current',title:'Current email fixture',bucket:'read',reason:'Review fixture',sources:[{url:'https://mail.google.com/mail/?authuser=test%40example.com#all/abc'}]};
 async function setup(page,{partial=false,empty=false}={}){

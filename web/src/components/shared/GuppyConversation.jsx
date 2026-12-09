@@ -1,6 +1,7 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from '../../state/store.jsx';
 import './guppy.css';
+import ChatMarkdown from './ChatMarkdown.jsx';
 
 function PromptCard({ prompt, respond, connected }) {
   const [answer, setAnswer] = useState('');
@@ -24,26 +25,10 @@ function PromptCard({ prompt, respond, connected }) {
   </section>;
 }
 
-function MessageText({ text, onOpenReference }) {
-  const parts = [], pattern = /\[([^\]\n]{1,300})\]\(([^)\s]+)\)|(https:\/\/[^\s<>]+)/g;
-  let cursor = 0, match;
-  while ((match = pattern.exec(text))) {
-    parts.push(text.slice(cursor, match.index));
-    const label = match[1] || match[3], href = match[2] || match[3];
-    let ref = null, safe = false;
-    try {
-      const internal = /^#ref\/(task|email|event)\/(.+)$/.exec(href);
-      if (internal) ref = {type:internal[1],id:decodeURIComponent(internal[2]),title:label};
-      else { const url = new URL(href); safe = url.protocol === 'https:' && !url.username && !url.password; }
-    } catch { /* render unsupported markup as text */ }
-    parts.push(ref ? <button type="button" className="guppy-inline-link" key={match.index} onClick={() => onOpenReference?.(ref)}>{label}</button> : safe ? <a key={match.index} href={href} target="_blank" rel="noopener noreferrer">{label}</a> : match[0]);
-    cursor = pattern.lastIndex;
-  }
-  parts.push(text.slice(cursor)); return parts;
-}
-
 export default function GuppyConversation({ onOpenReference }) {
   const { guppy } = useStore();
+  const referenceHandler = useRef(onOpenReference); referenceHandler.current = onOpenReference;
+  const openReference = useCallback(reference => referenceHandler.current?.(reference), []);
   const scroll = useRef(null), restored = useRef(false), follow = useRef(guppy.readingPosition.current?.atBottom !== false);
   const [away, setAway] = useState(!follow.current);
   const lastFocused = useRef(-1);
@@ -80,8 +65,8 @@ export default function GuppyConversation({ onOpenReference }) {
     <div className="guppy-transcript" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
       {guppy.hasOlder && <p className="guppy-empty">Showing the latest 200 messages. Earlier messages remain saved in Hermes.</p>}
       {!guppy.messages.length && !guppy.running && <p className="guppy-empty">Same GUPPI, right here. Ask about your tasks, calendar, or whatever needs sorting out.</p>}
-      {guppy.messages.map((message,index)=><div key={`${message.id}-${index}`} data-message-id={message.id} className={`guppy-message${message.mine?' guppy-mine':''}`}><span className="guppy-sr-only">{message.mine?'You: ':'GUPPI: '}</span><MessageText text={message.text} onOpenReference={onOpenReference}/></div>)}
-      {guppy.partial && <div className="guppy-message guppy-streaming"><MessageText text={guppy.partial} onOpenReference={onOpenReference}/></div>}
+      {guppy.messages.map((message,index)=><div key={`${message.id}-${index}`} data-message-id={message.id} className={`guppy-message${message.mine?' guppy-mine':''}`}><span className="guppy-sr-only">{message.mine?'You: ':'GUPPI: '}</span><ChatMarkdown text={message.text} onOpenReference={openReference}/></div>)}
+      {guppy.partial && <div className="guppy-message guppy-streaming"><ChatMarkdown text={guppy.partial} onOpenReference={openReference}/></div>}
       {guppy.running && <p className="guppy-activity" role="status">{guppy.activity||'Thinking…'}</p>}
       {guppy.prompts.map(prompt=><PromptCard key={prompt.id} prompt={prompt} respond={guppy.respond} connected={guppy.connected}/>)}
     </div>

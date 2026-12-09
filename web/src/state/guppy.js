@@ -9,6 +9,7 @@ export function useGuppyChat(context) {
   const [active, setActive] = useState(false);
   const workspace = useChatWorkspace(active);
   const [openRequest, setOpenRequest] = useState(0);
+  const [surfaceOpen, setSurfaceOpen] = useState(null);
   const { session } = useAuth();
   const readingKey = 'cc-reading-position:' + session.user.username;
   const readingPosition = useRef(null);
@@ -74,6 +75,6 @@ export function useGuppyChat(context) {
     try { await fn(); if (mounted.current) setState(old => ({ ...old, error: '' })); }
     catch (error) { if (mounted.current) setState(old => ({ ...old, error: error.message })); }
   };
-  return { ...state, ...workspace, openChat, openRequest, readingPosition, saveReadingPosition, connect: useCallback(() => setActive(true), []), reconnect: () => setRevision(value => value + 1), send,
+  return { ...state, ...workspace, openChat, openRequest, surfaceOpen, setSurfaceOpen, readingPosition, saveReadingPosition, connect: useCallback(() => setActive(true), []), reconnect: () => setRevision(value => value + 1), send,
     stop: () => action(api.guppyStop), respond: body => action(() => api.guppyRespond(body)) };
 }

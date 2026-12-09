@@ -29,6 +29,11 @@ export default function MobileApp() {
   const lastMainView = useRef((() => { try { const saved=JSON.parse(localStorage.getItem('cc-mobile-view')); return view === 'chat' && ['today','todo','calendar','email','projects'].includes(saved?.back) ? saved.back : view === 'chat' ? 'today' : view; } catch {return 'today';} })()), seenOpenRequest = useRef(store.guppy.openRequest);
   useEffect(() => { if (view !== 'chat') lastMainView.current = view; try { localStorage.setItem('cc-mobile-view',JSON.stringify({view,back:lastMainView.current})); } catch { /* layout metadata only */ } }, [view]);
   useEffect(() => { if (store.guppy.openRequest > seenOpenRequest.current) { seenOpenRequest.current = store.guppy.openRequest; setView('chat'); } }, [store.guppy.openRequest, setView]);
+  const presentationInitialized = useRef(false);
+  useEffect(() => {
+    if(!presentationInitialized.current){ presentationInitialized.current=true; if(store.guppy.surfaceOpen===true && view!=='chat'){setView('chat');return;} }
+    store.guppy.setSurfaceOpen(view==='chat');
+  },[view,store.guppy.setSurfaceOpen,setView]);
   const closeChat = () => { setView(lastMainView.current); requestAnimationFrame(() => document.querySelector('[aria-label="Open GUPPI chat"]')?.focus()); };
   const openReference = ref => {
     if (ref.type === 'task' && tasks.some(task => task.id === ref.id)) { setView('todo'); openTaskSheet(ref.id); }

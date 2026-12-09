@@ -25,7 +25,10 @@ export default function DesktopApp() {
   const [drawerTask, setDrawerTask] = useState(null);// working copy in the drawer
   const [expId, setExpId] = useState(null);          // expanded project popover
   const [evId, setEvId] = useState(null);            // event popover
-  const [guppyOpen, setGuppyOpen] = useState(() => view === 'chat' || layoutPrefs().open === true);
+  const [guppyOpen, setGuppyOpen] = useState(() => store.guppy.surfaceOpen ?? (view === 'chat' || layoutPrefs().open === true));
+  useEffect(() => { store.guppy.setSurfaceOpen(guppyOpen); }, [guppyOpen,store.guppy.setSurfaceOpen]);
+  const previousMainView = useRef((() => { try { const saved=JSON.parse(localStorage.getItem('cc-mobile-view')); return view === 'chat' && ['today','todo','calendar','email','projects'].includes(saved?.back) ? saved.back : view === 'chat' ? 'today' : view; } catch { return 'today'; } })());
+  useEffect(() => { if(view!=='chat') previousMainView.current=view; }, [view]);
   const [navCollapsed, setNavCollapsed] = useState(() => layoutPrefs().collapsed === true);
   const [chatFull, setChatFull] = useState(() => view === 'chat' || layoutPrefs().full === true);
   const [chatWidth, setChatWidth] = useState(() => { const width = layoutPrefs().width; return Number.isFinite(width) ? Math.max(320, Math.min(640, width)) : 380; });
@@ -37,7 +40,7 @@ export default function DesktopApp() {
   useEffect(() => { try { localStorage.setItem('cc-layout', JSON.stringify({ collapsed: navCollapsed, open: guppyOpen, full: chatFull, width: chatWidth })); } catch { /* layout metadata only */ } }, [navCollapsed, guppyOpen, chatFull, chatWidth]);
   const seenOpenRequest = useRef(store.guppy.openRequest);
   useEffect(() => { if (store.guppy.openRequest > seenOpenRequest.current) { seenOpenRequest.current = store.guppy.openRequest; setGuppyOpen(true); } }, [store.guppy.openRequest]);
-  const revealWorkspace = () => { if (fullPage) { setGuppyOpen(false); setChatFull(false); if (view === 'chat') setView('today'); } };
+  const revealWorkspace = () => { if (fullPage) { setGuppyOpen(false); setChatFull(false); if (view === 'chat') setView(previousMainView.current); } };
   const openReference = ref => {
     if (ref.type === 'task' && tasks.some(task => task.id === ref.id)) { revealWorkspace(); setView('todo'); openDrawer(ref.id); }
     else if (ref.type === 'event' && findEvent(store.calendar, ref.id)) { revealWorkspace(); setView('calendar'); setEvId(ref.id); }
@@ -67,7 +70,7 @@ export default function DesktopApp() {
       const tag = (e.target.tagName || '').toUpperCase();
       const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
       if (e.key === 'Escape') {
-        if (fullPage) { setGuppyOpen(false); if(view==='chat')setView('today'); return; }
+        if (fullPage) { setGuppyOpen(false); if(view==='chat')setView(previousMainView.current); return; }
         if (menu) return setMenu(null);
         if (drawerTask) return setDrawerTask(null);
         if (expId) return setExpId(null);
@@ -156,7 +159,7 @@ export default function DesktopApp() {
               )}
             </div>
           )}
-        {guppyOpen && <GuppyPanel fullPage={fullPage} dockFits={dockFits} width={Math.min(chatWidth, maxChatWidth)} maxWidth={maxChatWidth} onWidth={setChatWidth} onFull={() => { setChatFull(!fullPage); if (view === 'chat') setView('today'); }} onClose={() => { setGuppyOpen(false); if (view === 'chat') setView('today'); }} onOpenReference={openReference} />}
+        {guppyOpen && <GuppyPanel fullPage={fullPage} dockFits={dockFits} width={Math.min(chatWidth, maxChatWidth)} maxWidth={maxChatWidth} onWidth={setChatWidth} onFull={() => { setChatFull(!fullPage); if (view === 'chat') setView(previousMainView.current); }} onClose={() => { setGuppyOpen(false); if (view === 'chat') setView(previousMainView.current); }} onOpenReference={openReference} />}
       </div>
     </DeskCtx.Provider>
   );

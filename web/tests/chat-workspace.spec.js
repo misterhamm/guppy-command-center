@@ -118,3 +118,10 @@ test('unavailable references show feedback even in full-page chat',async({page})
  await page.request.post('/api/__test/chat/seed',{headers:{origin:'http://127.0.0.1:8799'},data:{messages:[{id:'gone',mine:false,text:'[Unavailable item](#ref/email/no-longer-present)'}]}});
  await page.getByRole('button',{name:'Unavailable item',exact:true}).click(); await expect(page.getByText('That item is no longer in the current dashboard.',{exact:true})).toBeVisible();
 });
+
+test('an open conversation stays open across desktop and mobile layout transitions',async({page})=>{
+ await page.setViewportSize({width:1360,height:900}); await login(page); await page.getByRole('button',{name:'Email',exact:true}).click(); const input=await open(page); await input.fill('resize keeps this draft'); await expect(page.getByText('Draft saved',{exact:true})).toBeVisible();
+ for(const width of [1000,820,390,1360]){await page.setViewportSize({width,height:850});await expect(input).toBeVisible();await expect(input).toHaveValue('resize keeps this draft');}
+ await page.getByRole('button',{name:'Close GUPPI chat',exact:true}).click(); await expect(page.getByRole('region',{name:'Email review',exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:850}); await expect(input).toHaveCount(0);
+});

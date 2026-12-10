@@ -53,6 +53,8 @@ Client-side persisted state: theme/text-size preferences, `cc-radar-order`, `cc-
 
 ## GUPPI chat
 
+The composer uses matched 44px attachment/Send/Stop controls and a vertically centered single-line input. Text expands automatically for multiline drafts up to its 140px cap, then scrolls; width/font changes recalculate the fit without clearing the draft or resetting its reading position. Draft status is one centered line below the composer, without the repeated conversation-identity footer.
+
 Use **Chat** in desktop navigation or the mobile bottom bar. Desktop chat docks beside the workspace, with pointer/keyboard resizing and a full-page option. Collapse the left navigation into an icon rail to reclaim width; its utilities menu keeps account/theme/text controls accessible and sync failures remain visible. If the split cannot preserve the main workspace minimum width, chat uses the full-page layout instead. Mobile chat is a full-page tab, not a dismissible sheet. Text replies stream live, conversations persist in Hermes across refreshes and Command Center API restarts, and all tabs share the same per-account conversation. The default Hermes profile supplies the agent, model, memories, skills, and integrations; this does not merge the Telegram transcript.
 
 - Requires Node 22+ (native WebSocket client) and a running compatible Hermes native gateway advertising `durable-admission-v1`. No additional Node dependencies, API key, public port, or Hermes configuration change is needed.

@@ -37,7 +37,23 @@ export default function GuppyConversation({ onOpenReference }) {
   const { guppy } = useStore();
   const referenceHandler = useRef(onOpenReference); referenceHandler.current = onOpenReference;
   const openReference = useCallback(reference => referenceHandler.current?.(reference), []);
-  const imageInput=useRef(null);
+  const imageInput=useRef(null),composerInput=useRef(null);
+  const fitComposer=useCallback(()=>{
+    const input=composerInput.current;if(!input)return;
+    const scrollTop=input.scrollTop,atBottom=input.scrollHeight-input.clientHeight-scrollTop<24;
+    input.style.overflowY='hidden';input.style.height='auto';
+    const style=getComputedStyle(input),minimum=parseFloat(style.minHeight)||44,maximum=parseFloat(style.maxHeight)||140;
+    const height=Math.min(maximum,Math.max(minimum,input.scrollHeight));
+    input.style.height=height+'px';input.style.overflowY=input.scrollHeight>height+1?'auto':'hidden';
+    input.scrollTop=atBottom?input.scrollHeight:scrollTop;
+  },[]);
+  useLayoutEffect(()=>fitComposer(),[fitComposer,guppy.draft,guppy.workspaceReady]);
+  useLayoutEffect(()=>{
+    const input=composerInput.current;if(!input)return;let width=input.clientWidth,alive=true;
+    const observer=new ResizeObserver(()=>{const next=input.clientWidth;if(next!==width){width=next;fitComposer();}});
+    observer.observe(input);document.fonts?.ready.then(()=>{if(alive)fitComposer();});
+    return()=>{alive=false;observer.disconnect();};
+  },[fitComposer]);
   const scroll = useRef(null), restored = useRef(false), follow = useRef(guppy.readingPosition.current?.atBottom !== false);
   const [away, setAway] = useState(!follow.current);
   const lastFocused = useRef(-1);
@@ -70,7 +86,7 @@ export default function GuppyConversation({ onOpenReference }) {
   const jump = () => { follow.current = true; setAway(false); if (scroll.current) { scroll.current.scrollTop=scroll.current.scrollHeight; remember(scroll.current); } };
   const send = async text => { const value=typeof text==='string'?text:guppy.draft; if(value.trim() || guppy.images.length) { jump(); await guppy.send(value); } };
   return <div className="guppy-conversation" onKeyDown={event => { if(event.key!=='Escape')event.stopPropagation(); }}>
-    <div className="guppy-connection" role="status">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</div>
+    <div className="guppy-connection" role="status" title="Same GUPPI profile, memory, and tools. This conversation is separate from other chats.">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</div>
     <div className="guppy-transcript cc-scrollbar" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
       {guppy.hasOlder && <p className="guppy-empty">Showing recent messages. Earlier messages remain saved in Hermes.</p>}
       {!guppy.messages.length && !guppy.running && <p className="guppy-empty">Same GUPPI, right here. Ask about your tasks, calendar, or whatever needs sorting out.</p>}
@@ -90,10 +106,9 @@ export default function GuppyConversation({ onOpenReference }) {
       <label className="guppy-sr-only" htmlFor="guppy-message">Message GUPPI</label>
       <input ref={imageInput} className="guppy-file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple aria-label="Choose chat images" onChange={event=>{const files=Array.from(event.target.files);event.target.value='';if(files.length)guppy.attachImages(files);}}/>
       <button type="button" className="guppy-attach" aria-label="Attach image" title="Paste or choose PNG, JPEG, or WebP images (5 MB each, up to four)" disabled={!guppy.workspaceReady||guppy.imageUploading||guppy.images.length>=4} onClick={()=>imageInput.current?.click()}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M8 12.5l6.5-6.5a3 3 0 014.2 4.2l-8.3 8.3a5 5 0 01-7.1-7.1l8-8M6 14.5l8-8"/></svg></button>
-      <textarea id="guppy-message" onPaste={event=>{const files=Array.from(event.clipboardData.files).filter(file=>file.type.startsWith('image/'));if(!files.length)return;event.preventDefault();const text=event.clipboardData.getData('text/plain');if(text){const input=event.currentTarget,start=input.selectionStart,end=input.selectionEnd;guppy.setDraft(guppy.draft.slice(0,start)+text+guppy.draft.slice(end));requestAnimationFrame(()=>input.setSelectionRange(start+text.length,start+text.length));}guppy.attachImages(files);}} placeholder="Ask GUPPI…" rows={2} maxLength={16000} disabled={!guppy.workspaceReady} value={guppy.draft} onChange={event=>guppy.setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send();}}}/>
+      <textarea ref={composerInput} className="cc-scrollbar" id="guppy-message" onPaste={event=>{const files=Array.from(event.clipboardData.files).filter(file=>file.type.startsWith('image/'));if(!files.length)return;event.preventDefault();const text=event.clipboardData.getData('text/plain');if(text){const input=event.currentTarget,start=input.selectionStart,end=input.selectionEnd;guppy.setDraft(guppy.draft.slice(0,start)+text+guppy.draft.slice(end));requestAnimationFrame(()=>input.setSelectionRange(start+text.length,start+text.length));}guppy.attachImages(files);}} placeholder="Ask GUPPI…" rows={1} maxLength={16000} disabled={!guppy.workspaceReady} value={guppy.draft} onChange={event=>guppy.setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send();}}}/>
       {guppy.running?<button type="button" className="guppy-send" disabled={!guppy.connected} onClick={guppy.stop}>Stop</button>:<button type="submit" className="guppy-send" disabled={!guppy.connected||!guppy.workspaceReady||guppy.imageUploading||(!guppy.draft.trim()&&!guppy.images.length)}>Send</button>}
     </form>
     <div className="guppy-draft-status" role="status">{guppy.imageUploading?'Uploading image…':guppy.draftStatus==='saved'?'Draft saved':guppy.draftStatus==='saving'?'Saving draft…':guppy.draftStatus==='loading'?'Loading draft…':'Draft needs attention'}</div>
-    <p className="guppy-footer">Same memory and tools. Separate conversation from Telegram.</p>
   </div>;
 }

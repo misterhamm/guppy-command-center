@@ -40,6 +40,10 @@ test('range validation refuses malformed selectors and cache pruning leaves unre
  const cache=new Map([['tasks',{private:'fixture'}],['projects',{}],...Array.from({length:20},(_,i)=>['calendar:'+i,{}])]);trimCalendarCache(cache);assert.equal(cache.size,18);assert.equal(cache.has('tasks'),true);assert.equal(cache.has('calendar:0'),false);assert.equal(cache.has('calendar:19'),true);
 });
 const allDay=(id,start,end)=>({id,summary:id,status:'confirmed',start:{date:start},end:{date:end}});
+test('zero-duration appointments remain on their actual date without invented duration',async t=>{
+ await fixture(t,'2026-12-09T17:00:00Z',{first:{items:[timed('point','2026-12-12T09:00:00-05:00','2026-12-12T09:00:00-05:00'),timed('midnight-point','2026-12-13T00:00:00-05:00','2026-12-13T00:00:00-05:00')]}});
+ const w=await getCalendar();const point=w.this[5].events[0],midnight=w.this[6].events[0];assert.equal(point.id,'point');assert.equal(point.instant,true);assert.equal(point.startAt,point.endAt);assert.equal(point.startMin,point.endMin);assert.equal(midnight.id,'midnight-point');assert.equal(midnight.startMin,0);assert.equal(midnight.endMin,0);assert.equal(midnight.startDate,midnight.endDate);
+});
 test('all-day and timed multi-day events are sliced with original IDs and exclusive ends',async t=>{
  await fixture(t,'2026-12-09T17:00:00Z',{first:{items:[allDay('trip','2026-12-11','2026-12-14'),timed('overnight','2026-12-12T23:30:00-05:00','2026-12-13T01:30:00-05:00'),timed('midnight-end','2026-12-11T22:00:00-05:00','2026-12-12T00:00:00-05:00'),allDay('single-day','2026-12-12','2026-12-13')]}});
  const weeks=await getCalendar(),days=[...weeks.this,...weeks.next],trip=days.flatMap(d=>d.events.filter(e=>e.id==='trip'));

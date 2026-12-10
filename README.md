@@ -59,7 +59,7 @@ The Calendar tab has previous/following week arrows, This week/Next week shortcu
 
 - `GET /api/calendar?weekStart=YYYY-MM-DD` requires one valid Monday. Invalid/non-Monday/duplicate selectors are 400s before provider access. Both returned weeks have seven date groups; the query uses timezone-aware, exclusive midnight boundaries and every Google result page.
 - Each event retains its original `id`, full `startDate/endDate` (inclusive last date), and, for timed entries, `startAt/endAt`. Day slices carry `dayISO`, `startMin/endMin` clamped to 0–1440, and continuation flags. Expansion is bounded to the 14 returned dates, including events overlapping either query edge.
-- All-day entries sort first and never occupy timed Now/Up next. Empty states say No events only for loaded groups; loading and failed fetches remain explicit, with Retry for browsed weeks.
+- All-day entries sort first and never occupy timed Now/Up next. Valid zero-duration appointments retain their original timestamp, show one time, and do not acquire an invented duration or Now slot. Empty states say No events only for loaded groups; loading and failed fetches remain explicit, with Retry for browsed weeks.
 - Today's default feed remains separate from browsing, so jumping into another month cannot change Overview/Now. Late responses from abandoned selections are ignored. The server retains at most 16 cached calendar ranges; the browser keeps eight loaded weeks in memory, not browser storage. Loaded browsed events remain resolvable from details and explicit chat references. Ordinary clicks retain the selected date for repeated multi-day IDs.
 
 ## GUPPI chat

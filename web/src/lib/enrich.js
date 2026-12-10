@@ -78,7 +78,7 @@ export function eventView(ev, kind, P) {
     tag, hasTag: !!tag,
     past: kind === 'past',
     displayTitle: kind === 'placeholder' ? (ev.title || '').replace(/^\s*\[?placeholder\]?\s*[:\-]?\s*/i, '') : ev.title,
-    time: ev.allDay?'All day':ev.continuesBefore&&ev.continuesAfter?'Continues all day':ev.continuesBefore?'Until '+(ev.endMin===1440?'midnight':calendarClockLabel(ev.endMin)):ev.continuesAfter?'From '+calendarClockLabel(ev.startMin):ev.endMin===1440?calendarClockLabel(ev.startMin)+' – midnight':calendarClockLabel(ev.startMin)+' – '+calendarClockLabel(ev.endMin??ev.startMin+30),
+    time: ev.allDay?'All day':ev.instant?calendarClockLabel(ev.startMin):ev.continuesBefore&&ev.continuesAfter?'Continues all day':ev.continuesBefore?'Until '+(ev.endMin===1440?'midnight':calendarClockLabel(ev.endMin)):ev.continuesAfter?'From '+calendarClockLabel(ev.startMin):ev.endMin===1440?calendarClockLabel(ev.startMin)+' – midnight':calendarClockLabel(ev.startMin)+' – '+calendarClockLabel(ev.endMin??ev.startMin+30),
     detailInterval:!ev.allDay&&(ev.continuesBefore||ev.continuesAfter||ev.endMin===1440)?calendarIntervalLabel(ev.startAt,ev.endAt,ev.timeZone):'',
     rangeLabel:ev.startDate&&ev.endDate&&ev.startDate!==ev.endDate?calendarRangeLabel(ev.startDate,ev.endDate):'',
     locLabel: ev.location || 'No location',

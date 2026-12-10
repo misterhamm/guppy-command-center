@@ -169,8 +169,10 @@ const stripHtml = s => (s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/
 function normalizeEvent(ev) {
   const allDay=!!ev.start.date;
   const start=allDay?null:new Date(ev.start.dateTime),end=allDay?null:new Date(ev.end?.dateTime);
-  if(allDay?(!validCalendarDate(ev.start.date)||!validCalendarDate(ev.end?.date)||ev.end.date<=ev.start.date):(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start))throw new Error('Calendar returned an invalid event interval');
-  const startDate=allDay?ev.start.date:isoInTz(start),endDate=allDay?addDaysISO(ev.end.date,-1):isoInTz(new Date(end.getTime()-1));
+  if(allDay?(!validCalendarDate(ev.start.date)||!validCalendarDate(ev.end?.date)||ev.end.date<=ev.start.date):(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<start))throw new Error('Calendar returned an invalid event interval');
+  // Google permits point appointments; retain their zero duration and actual date.
+  const instant=!allDay&&start.getTime()===end.getTime();
+  const startDate=allDay?ev.start.date:isoInTz(start),endDate=allDay?addDaysISO(ev.end.date,-1):instant?isoInTz(start):isoInTz(new Date(end.getTime()-1));
   const title = ev.summary || '(no title)';
   const tag = /^\s*\[?placeholder\b/i.test(title) ? 'PLACEHOLDER' : undefined;
   const attendees = (ev.attendees || [])
@@ -182,7 +184,7 @@ function normalizeEvent(ev) {
     id: ev.id,
     title,
     ...(tag ? { tag } : {}),
-    allDay,startDate,endDate,timeZone:TZ,
+    allDay,instant,startDate,endDate,timeZone:TZ,
     ...(allDay?{}:{startAt:start.toISOString(),endAt:end.toISOString()}),
     startMin:allDay?0:minutesInTz(start),
     endMin:allDay?1440:minutesInTz(end),

@@ -12,7 +12,7 @@ export function todayEvents(calendar, todayISO) {
 
 export function currentAndNext(events, nowMin) {
   const timed=events.filter(event=>!event.allDay);
-  const current = timed.find(ev => ev.startMin <= nowMin && (ev.endMin || ev.startMin + 30) > nowMin);
+  const current = timed.find(ev => !ev.instant && ev.startMin <= nowMin && (ev.endMin ?? ev.startMin + 30) > nowMin);
   const next = timed.find(ev => ev.startMin > nowMin);
   return { current, next };
 }

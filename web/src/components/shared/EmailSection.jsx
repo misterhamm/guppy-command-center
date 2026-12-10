@@ -108,7 +108,7 @@ export default function EmailSection({ overview = false, onOpenTask }) {
         {group.length ? <div className="email-cards">{group.map(item => <EmailCard key={item.id} item={item} onOpenTask={onOpenTask} row />)}</div> : <p className="email-empty">{emailLoading || emailError ? 'Review data unavailable.' : 'None in the current curated list.'}</p>}
       </section>;
     })}
-    {overview && emailItems.length > 5 && <button type="button" className="email-text-button email-more" onClick={() => setView('email')}>See all {emailItems.length} curated items →</button>}
+    {overview && emailItems.length > items.length && <button type="button" className="email-text-button email-more" onClick={() => setView('email')}>See all {emailItems.length} curated items →</button>}
     {emailReview && !overview && <div className="email-review-meta">Last scan: {localTime(emailReview.scanStart)} to {localTime(emailReview.scanEnd)}. Includes previously identified items whose completion is not confirmed.</div>}
     {!overview && <ArchiveActivity />}
   </section>;

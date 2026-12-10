@@ -128,3 +128,7 @@ test('empty curated list explicitly distinguishes historical backlog', async ({ 
 test('Overview shows available curated items without padding when fewer than six remain',async({page})=>{
  const data=review();data.items=data.items.slice(0,2);await arrange(page,data);await signIn(page);await expect(page.getByRole('region',{name:'Important email',exact:true}).locator('article')).toHaveCount(2);
 });
+
+test('Overview does not offer a redundant See all link when all six curated items are already visible',async({page})=>{
+ const data=review();data.items=data.items.slice(0,6);await arrange(page,data);await signIn(page);const overview=page.getByRole('region',{name:'Important email',exact:true});await expect(overview.locator('article')).toHaveCount(6);await expect(overview.locator('.email-more')).toHaveCount(0);
+});

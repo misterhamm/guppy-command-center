@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node index.js",
-    "test": "node --test auth.test.js calendar.test.js chat.test.js chat-workspace.test.js email-review.test.js email-completion.test.js email-archive.test.js email-archive-sources.test.js email-archive-router.test.js"
+    "test": "node --test auth.test.js calendar.test.js chat.test.js chat-workspace.test.js chat-images.test.js email-review.test.js email-completion.test.js email-archive.test.js email-archive-sources.test.js email-archive-router.test.js"
   },
   "dependencies": {
     "@notionhq/client": "^2.2.15",

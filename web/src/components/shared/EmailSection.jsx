@@ -84,7 +84,7 @@ export default function EmailSection({ overview = false, onOpenTask }) {
   const { emailReview, emailError, emailLoading, emailItems, setView, refresh } = useStore();
   const reviewedAt = emailReview?.reviewedAt;
   const stale = reviewedAt && Date.now() - Date.parse(reviewedAt) > 36 * 60 * 60 * 1000;
-  const items = overview ? emailItems.slice(0, 5) : emailItems;
+  const items = overview ? emailItems.slice(0, 6) : emailItems;
   return <section className={`email-section ${overview ? 'email-overview' : 'email-full'}`} aria-label={overview ? 'Important email' : 'Email review'}>
     <div className="email-heading">
       <h2>{overview ? 'Important email' : 'Email'}</h2>

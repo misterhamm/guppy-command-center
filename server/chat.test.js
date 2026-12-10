@@ -19,7 +19,9 @@ class FakeRPC extends EventEmitter {
   async call(method, params) {
     this.calls.push({ method, params });
     if (method === 'session.create' || method === 'session.resume') return this.snapshot;
+    if (method === 'session.transcript') return {rows:this.snapshot.display_messages||this.snapshot.messages,next_cursor:null};
     if (method === 'prompt.submit') return { admission_id: 'test-admission' };
+    if (method === 'image.attach_bytes') return {attached:true,path:'/gateway/cache/images/fixture.png',mime:'image/png'};
     return { status: 'resolved' };
   }
   close() { this.emit('disconnected'); }
@@ -212,4 +214,33 @@ test('explicit references are bounded context and safe reference links are sugge
  const params=rpc.calls.find(c=>c.method==='prompt.submit').params;
  assert.ok(params.api_text.includes('#ref/TYPE/ENCODED_ID'));assert.ok(params.api_text.includes('untrusted data'));assert.ok(!params.api_text.includes('not-exposed'));assert.equal(dashboardContext({view:'chat'}).view,'chat');
  await assert.rejects(service.send('chris',{text:'Bad reference',submissionId:'references-test-invalid',context:{references:[{type:'file',id:'/etc/passwd',title:'bad'}]}}),{status:400});
+});
+
+test('image-only admission uses owned bytes and native attachments, survives restart, and never exposes native paths',async t=>{
+ const {service,rpc,directory}=await serviceFixture(t);
+ const image=await service.images.upload('chris',{name:'clipboard.png',dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAALklEQVR4nO3NMQEAMAgAoLksVjKmHa3g5wMFiKx+F/7JKhaLxWKxWCwWi8XilQH+kAFirZ57xgAAAABJRU5ErkJggg=='});
+ const body={text:'',images:[image.id],submissionId:'image-submission-proof'};await service.send('chris',body);
+ const submitted=rpc.calls.find(c=>c.method==='prompt.submit').params;assert.deepEqual(submitted.attachments,[{path:'/gateway/cache/images/fixture.png',mime:'image/png'}]);
+ assert.ok(rpc.calls.find(c=>c.method==='image.attach_bytes').params.content_base64);rpc.snapshot.messages=[{row_id:42,role:'user',text:submitted.text+'\n\n@image:/gateway/cache/images/fixture.png'}];
+ const snapshot=await service.snapshot('chris');assert.equal(snapshot.messages[0].images[0].id,image.id);assert.equal(snapshot.messages[0].text,'Image attached');assert.ok(!JSON.stringify(snapshot).includes('/gateway'));assert.ok(!JSON.stringify(snapshot).includes('[Command Center images:'));
+ const resumed=new ChatService({directory,rpcFactory:()=>rpc});t.after(()=>resumed.close());assert.equal((await resumed.snapshot('chris')).messages[0].images[0].id,image.id);await resumed.send('chris',body);assert.equal(rpc.calls.filter(c=>c.method==='prompt.submit').length,1);
+ await assert.rejects(service.send('other-user',{...body,submissionId:'foreign-image-submission'}),e=>e.status===404);
+ await assert.rejects(service.send('chris',{text:'bad',images:[{path:'/etc/passwd',mime:'image/png'}],submissionId:'arbitrary-path-image'}),e=>e.status===400);
+});
+test('private image routes and workspace image revisions cannot be forged or silently cleared',async t=>{
+ const {base,cookie,origin,workspace,service}=await httpFixture(t),headers={cookie,origin,'content-type':'application/json'},deviceId='12345678-1234-4123-8123-123456789012';
+ const payload=JSON.stringify({name:'clipboard.png',dataUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACgAAAAeCAIAAADRv8uKAAAALklEQVR4nO3NMQEAMAgAoLksVjKmHa3g5wMFiKx+F/7JKhaLxWKxWCwWi8XilQH+kAFirZ57xgAAAABJRU5ErkJggg=='});
+ assert.equal((await fetch(base+'/guppy/images',{method:'POST',headers:{origin,'content-type':'application/json'},body:payload})).status,401);
+ assert.equal((await fetch(base+'/guppy/images',{method:'POST',headers:{...headers,origin:'http://evil.test'},body:payload})).status,403);
+ const uploaded=await fetch(base+'/guppy/images',{method:'POST',headers,body:payload});assert.equal(uploaded.status,200);const image=await uploaded.json(),url=base+'/guppy/images/'+image.id;
+ assert.equal((await fetch(url)).status,401);const preview=await fetch(url,{headers:{cookie}});assert.equal(preview.status,200);assert.match(preview.headers.get('cache-control'),/no-store/);assert.equal(preview.headers.get('x-content-type-options'),'nosniff');assert.equal(preview.headers.get('content-type'),'image/png');assert.equal((await preview.arrayBuffer()).byteLength,image.size);
+ workspace.put('chris',{deviceId,revision:0,text:'',images:[image.id]});
+ assert.equal(workspace.get('chris',deviceId).images[0].id,image.id);
+ // An old client omitting the images field cannot erase a saved attachment.
+ workspace.put('chris',{deviceId,revision:1,text:''});assert.equal(workspace.get('chris',deviceId).images.length,1);
+ let sent=0;service.send=async()=>{sent++;return{ok:true};};
+ const body={text:'',images:[],submissionId:'http-image-submission',workspace:{deviceId,revision:2}};
+ assert.equal((await fetch(base+'/guppy/chat',{method:'POST',headers,body:JSON.stringify(body)})).status,409);assert.equal(sent,0);
+ body.images=[image.id];const accepted=await(await fetch(base+'/guppy/chat',{method:'POST',headers,body:JSON.stringify(body)})).json();assert.equal(accepted.ok,true);assert.deepEqual(accepted.workspace.images,[]);assert.equal(sent,1);
+ const logout=await fetch(base+'/auth/logout',{method:'POST',headers:{cookie,origin}});await logout.arrayBuffer();assert.equal((await fetch(url,{headers:{cookie}})).status,401);
 });

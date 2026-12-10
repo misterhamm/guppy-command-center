@@ -7,7 +7,7 @@ import { ChatWorkspace, cleanReferences } from './chat-workspace.js';
 const deviceId = '12345678-1234-4123-8123-123456789012';
 function fixture(t) { const directory = mkdtempSync(path.join(os.tmpdir(), 'cc-workspace-')); t.after(() => rmSync(directory, {recursive:true,force:true})); return { directory, store: new ChatWorkspace({directory}) }; }
 test('private account/device draft persists across restart with stale-write rejection', t => {
- const {store,directory}=fixture(t); assert.deepEqual(store.get('chris',deviceId),{revision:0,text:'',references:[]});
+ const {store,directory}=fixture(t); assert.deepEqual(store.get('chris',deviceId),{revision:0,text:'',references:[],images:[]});
  const body={deviceId,revision:0,text:'private draft',references:[{type:'task',id:'task1',title:'Example',url:'javascript:bad'}]};
  assert.equal(store.put('chris',body).revision,1);
  assert.throws(()=>store.put('chris',body),e=>e.status===409);

@@ -1,6 +1,6 @@
 // Deterministic browser-test fixture only. Never connects to Hermes or live integrations.
 import { EventEmitter } from 'node:events';
-export function chatFixture() {
+export function chatFixture({images}={}) {
   const events = new EventEmitter();
   let messages = [], prompts = [], running = false, timers = [], context = null;
   const snapshot = () => ({ messages, prompts, running, hasOlder: false, source: 'test-fixture' });
@@ -12,8 +12,8 @@ export function chatFixture() {
     subscribe: (_username, listener) => { events.on('update', listener); return () => events.off('update', listener); },
     send: async (_username, body) => {
       context = body.context; running = true;
-      messages = [...messages, { id: String(messages.length), mine: true, text: body.text }];
-      emit({ type: 'accepted', text: body.text });
+      messages = [...messages, { id: String(messages.length), mine: true, text: body.text||'Image attached',images:images?.clean(_username,body.images||[])||[] }];
+      emit({ type: 'accepted', text: body.text||'Image attached', images:images?.clean(_username,body.images||[])||[] });
       if (body.text === 'request-approval' || body.text === 'request-clarification') {
         const approval = body.text === 'request-approval';
         const prompt = { kind: approval ? 'approval' : 'clarify', id: 'fixture-prompt', generation: 1, question: approval ? 'Approve the fixture action?' : 'Which view do you prefer?', command: approval ? 'fixture-read-only-command' : undefined, choices: approval ? ['once', 'deny'] : ['To-do', 'Calendar'], multi: false };

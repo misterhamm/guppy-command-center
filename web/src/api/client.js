@@ -50,6 +50,7 @@ export const api = {
   uploadLogo: (projectId, dataUrl) => req('POST', '/logos', { projectId, dataUrl }),
   guppyWorkspace: deviceId => req('GET', '/guppy/workspace?deviceId=' + encodeURIComponent(deviceId)),
   saveGuppyWorkspace: body => req('PUT', '/guppy/workspace', body, true),
+  uploadGuppyImage: body => req('POST','/guppy/images',body),
   guppyHistory: () => req('GET', '/guppy/chat'),
   guppySend: body => req('POST', '/guppy/chat', body),
   guppyStop: () => req('POST', '/guppy/stop', {}),

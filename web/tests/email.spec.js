@@ -35,7 +35,7 @@ for (const width of [1360, 820, 390, 320]) {
     const calls = await arrange(page);
     await signIn(page);
     const overview = page.getByRole('region', { name: 'Important email', exact: true });
-    await expect(overview.locator('article')).toHaveCount(5);
+    await expect(overview.locator('article')).toHaveCount(6);
     await expect(overview.getByText('Last reviewed', { exact: false })).toBeVisible();
     await expect(overview.locator('article').first().getByRole('link', { name: 'Open in Gmail' })).toHaveAttribute('href', canonicalGmail('abc'));
     await overview.getByRole('button', { name: 'View all email' }).click();
@@ -123,4 +123,8 @@ test('stale, pending and multi-source findings are explicit; unsafe links never 
 test('empty curated list explicitly distinguishes historical backlog', async ({ page }) => {
   await arrange(page, { ...review(), items: [] }); await signIn(page);
   await expect(page.getByRole('region', { name: 'Important email', exact: true })).toContainText('not an all-clear for unreviewed inbox history');
+});
+
+test('Overview shows available curated items without padding when fewer than six remain',async({page})=>{
+ const data=review();data.items=data.items.slice(0,2);await arrange(page,data);await signIn(page);await expect(page.getByRole('region',{name:'Important email',exact:true}).locator('article')).toHaveCount(2);
 });

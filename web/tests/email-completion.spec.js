@@ -22,7 +22,7 @@ async function setup(page) {
   await page.getByLabel('Username', { exact: true }).fill('chris');
   await page.getByLabel('Password', { exact: true }).fill('browser-test-only');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Important email', exact: true }).locator('article')).toHaveCount(5);
+  await expect(page.getByRole('region', { name: 'Important email', exact: true }).locator('article')).toHaveCount(6);
   return { writes, snapshot: () => structuredClone(review) };
 }
 for (const width of [1360, 390, 320]) {

@@ -3,6 +3,14 @@ import { useStore } from '../../state/store.jsx';
 import './guppy.css';
 import ChatMarkdown from './ChatMarkdown.jsx';
 
+function ChatImages({images=[],onRemove}) {
+  if(!images.length)return null;
+  return <div className={`guppy-images cc-scrollbar${onRemove?' guppy-image-drafts':''}`} aria-label={onRemove?'Images attached to draft':'Attached images'}>{images.filter(image=>/^[a-f0-9-]{36}$/.test(image.id)).map(image=><div className="guppy-image-preview" key={image.id}>
+    <a href={'/api/guppy/images/'+encodeURIComponent(image.id)} target="_blank" rel="noreferrer"><img src={'/api/guppy/images/'+encodeURIComponent(image.id)} alt={`Attached image: ${image.name}`} width="144" height="96" loading="lazy" referrerPolicy="no-referrer"/></a>
+    <span title={image.name}>{image.name}</span>{onRemove&&<button type="button" aria-label={`Remove attached image: ${image.name}`} onClick={()=>onRemove(image.id)}>×</button>}
+  </div>)}</div>;
+}
+
 function PromptCard({ prompt, respond, connected }) {
   const [answer, setAnswer] = useState('');
   const [selected, setSelected] = useState([]);
@@ -29,6 +37,7 @@ export default function GuppyConversation({ onOpenReference }) {
   const { guppy } = useStore();
   const referenceHandler = useRef(onOpenReference); referenceHandler.current = onOpenReference;
   const openReference = useCallback(reference => referenceHandler.current?.(reference), []);
+  const imageInput=useRef(null);
   const scroll = useRef(null), restored = useRef(false), follow = useRef(guppy.readingPosition.current?.atBottom !== false);
   const [away, setAway] = useState(!follow.current);
   const lastFocused = useRef(-1);
@@ -59,13 +68,13 @@ export default function GuppyConversation({ onOpenReference }) {
     return () => { remember(element); observer.disconnect(); };
   }, [guppy.saveReadingPosition]);
   const jump = () => { follow.current = true; setAway(false); if (scroll.current) { scroll.current.scrollTop=scroll.current.scrollHeight; remember(scroll.current); } };
-  const send = async text => { const value=typeof text==='string'?text:guppy.draft; if(value.trim()) { jump(); await guppy.send(value); } };
+  const send = async text => { const value=typeof text==='string'?text:guppy.draft; if(value.trim() || guppy.images.length) { jump(); await guppy.send(value); } };
   return <div className="guppy-conversation" onKeyDown={event => { if(event.key!=='Escape')event.stopPropagation(); }}>
     <div className="guppy-connection" role="status">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</div>
     <div className="guppy-transcript cc-scrollbar" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
-      {guppy.hasOlder && <p className="guppy-empty">Showing the latest 200 messages. Earlier messages remain saved in Hermes.</p>}
+      {guppy.hasOlder && <p className="guppy-empty">Showing recent messages. Earlier messages remain saved in Hermes.</p>}
       {!guppy.messages.length && !guppy.running && <p className="guppy-empty">Same GUPPI, right here. Ask about your tasks, calendar, or whatever needs sorting out.</p>}
-      {guppy.messages.map((message,index)=><div key={`${message.id}-${index}`} data-message-id={message.id} className={`guppy-message${message.mine?' guppy-mine':''}`}><span className="guppy-sr-only">{message.mine?'You: ':'GUPPI: '}</span><ChatMarkdown text={message.text} onOpenReference={openReference}/></div>)}
+      {guppy.messages.map((message,index)=><div key={`${message.id}-${index}`} data-message-id={message.id} className={`guppy-message${message.mine?' guppy-mine':''}`}><span className="guppy-sr-only">{message.mine?'You: ':'GUPPI: '}</span><ChatMarkdown text={message.text} onOpenReference={openReference}/><ChatImages images={message.images}/></div>)}
       {guppy.partial && <div className="guppy-message guppy-streaming"><ChatMarkdown text={guppy.partial} onOpenReference={openReference}/></div>}
       {guppy.running && <p className="guppy-activity" role="status">{guppy.activity||'Thinking…'}</p>}
       {guppy.prompts.map(prompt=><PromptCard key={prompt.id} prompt={prompt} respond={guppy.respond} connected={guppy.connected}/>)}
@@ -73,14 +82,18 @@ export default function GuppyConversation({ onOpenReference }) {
     {away && <button type="button" className="guppy-jump" onClick={jump}>Jump to latest ↓</button>}
     {guppy.error && <div className="guppy-error" role="alert">{guppy.error}<button type="button" onClick={guppy.reconnect}>Reconnect</button></div>}
     <div className="guppy-references">{guppy.references.map(ref=><span className="guppy-reference" key={ref.type+ref.id}><button type="button" title={`Open ${ref.type}: ${ref.title}`} onClick={()=>onOpenReference?.(ref)}>{ref.title}</button><button type="button" aria-label={`Remove reference: ${ref.title}`} onClick={()=>guppy.removeReference(ref.type,ref.id)}>×</button></span>)}</div>
-    {guppy.draftError && <div className="guppy-error" role="alert">{guppy.draftError}{guppy.draftStatus === 'conflict' ? <button type="button" onClick={()=>{if(window.confirm('Replace the text here with the saved draft from the other tab? Copy anything you want to keep first.'))guppy.reloadDraft();}}>Load saved draft</button> : <button type="button" onClick={guppy.retryDraft}>Retry draft save</button>}</div>}
-    {guppy.messages.length===0 && <div className="guppy-chips">{['What needs attention?','Summarize my week','Turn notes into tasks'].map(text=><button key={text} disabled={!guppy.connected||guppy.running||!guppy.workspaceReady} onClick={()=>send(text)}>{text}</button>)}</div>}
+    {guppy.draftError && <div className="guppy-error" role="alert">{guppy.draftError}{guppy.draftStatus === 'conflict' ? <button type="button" onClick={()=>{if(window.confirm('Replace this draft (text and images) with the saved draft from the other tab? Copy anything you want to keep first.'))guppy.reloadDraft();}}>Load saved draft</button> : <button type="button" onClick={guppy.retryDraft}>Retry draft save</button>}</div>}
+    {guppy.messages.length===0 && !guppy.images.length && !guppy.imageUploading && <div className="guppy-chips">{['What needs attention?','Summarize my week','Turn notes into tasks'].map(text=><button key={text} disabled={!guppy.connected||guppy.running||!guppy.workspaceReady} onClick={()=>send(text)}>{text}</button>)}</div>}
+    <ChatImages images={guppy.images} onRemove={guppy.removeImage}/>
+    {guppy.imageError&&<div className="guppy-error" role="alert">{guppy.imageError}</div>}
     <form className="guppy-composer" onSubmit={event=>{event.preventDefault();send();}}>
       <label className="guppy-sr-only" htmlFor="guppy-message">Message GUPPI</label>
-      <textarea id="guppy-message" placeholder="Ask GUPPI…" rows={2} maxLength={16000} disabled={!guppy.workspaceReady} value={guppy.draft} onChange={event=>guppy.setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send();}}}/>
-      {guppy.running?<button type="button" className="guppy-send" disabled={!guppy.connected} onClick={guppy.stop}>Stop</button>:<button type="submit" className="guppy-send" disabled={!guppy.connected||!guppy.workspaceReady||!guppy.draft.trim()}>Send</button>}
+      <input ref={imageInput} className="guppy-file-input" type="file" accept="image/png,image/jpeg,image/webp" multiple aria-label="Choose chat images" onChange={event=>{const files=Array.from(event.target.files);event.target.value='';if(files.length)guppy.attachImages(files);}}/>
+      <button type="button" className="guppy-attach" aria-label="Attach image" title="Paste or choose PNG, JPEG, or WebP images (5 MB each, up to four)" disabled={!guppy.workspaceReady||guppy.imageUploading||guppy.images.length>=4} onClick={()=>imageInput.current?.click()}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M8 12.5l6.5-6.5a3 3 0 014.2 4.2l-8.3 8.3a5 5 0 01-7.1-7.1l8-8M6 14.5l8-8"/></svg></button>
+      <textarea id="guppy-message" onPaste={event=>{const files=Array.from(event.clipboardData.files).filter(file=>file.type.startsWith('image/'));if(!files.length)return;event.preventDefault();const text=event.clipboardData.getData('text/plain');if(text){const input=event.currentTarget,start=input.selectionStart,end=input.selectionEnd;guppy.setDraft(guppy.draft.slice(0,start)+text+guppy.draft.slice(end));requestAnimationFrame(()=>input.setSelectionRange(start+text.length,start+text.length));}guppy.attachImages(files);}} placeholder="Ask GUPPI…" rows={2} maxLength={16000} disabled={!guppy.workspaceReady} value={guppy.draft} onChange={event=>guppy.setDraft(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send();}}}/>
+      {guppy.running?<button type="button" className="guppy-send" disabled={!guppy.connected} onClick={guppy.stop}>Stop</button>:<button type="submit" className="guppy-send" disabled={!guppy.connected||!guppy.workspaceReady||guppy.imageUploading||(!guppy.draft.trim()&&!guppy.images.length)}>Send</button>}
     </form>
-    <div className="guppy-draft-status" role="status">{guppy.draftStatus==='saved'?'Draft saved':guppy.draftStatus==='saving'?'Saving draft…':guppy.draftStatus==='loading'?'Loading draft…':'Draft needs attention'}</div>
+    <div className="guppy-draft-status" role="status">{guppy.imageUploading?'Uploading image…':guppy.draftStatus==='saved'?'Draft saved':guppy.draftStatus==='saving'?'Saving draft…':guppy.draftStatus==='loading'?'Loading draft…':'Draft needs attention'}</div>
     <p className="guppy-footer">Same memory and tools. Separate conversation from Telegram.</p>
   </div>;
 }

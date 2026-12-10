@@ -33,7 +33,7 @@ export function useGuppyChat(context) {
       switch (data.type) {
         case 'snapshot': snapshot(data); break;
         case 'delta': setState(old => ({ ...old, running: true, partial: data.text === null ? old.partial + (old.partial ? '\n\n' : '') : old.partial + data.text })); break;
-        case 'accepted': setState(old => ({ ...old, running: true, partial: '', activity: 'Thinking…', messages: [...old.messages, { id: crypto.randomUUID(), mine: true, text: data.text }] })); break;
+        case 'accepted': setState(old => ({ ...old, running: true, partial: '', activity: 'Thinking…', messages: [...old.messages, { id: crypto.randomUUID(), mine: true, text: data.text, images:data.images||[] }] })); break;
         case 'activity': setState(old => ({ ...old, activity: data.text })); break;
         case 'prompt': setState(old => ({ ...old, prompts: [...old.prompts.filter(item => item.id !== data.prompt.id), data.prompt] })); break;
         case 'settled': setState(old => ({ ...old, prompts: old.prompts.filter(item => item.id !== data.id) })); break;
@@ -55,15 +55,19 @@ export function useGuppyChat(context) {
     return () => { alive = false; clearInterval(timer); };
   }, [active, state.running, snapshot]);
   const send = async (text, extra = {}) => {
-    if (typeof text !== 'string' || !text.trim() || posting.current || !state.connected || state.running || !workspace.workspaceReady) return false;
+    if (typeof text !== 'string' || (!text.trim() && !workspace.images.length) || posting.current || !state.connected || state.running || !workspace.workspaceReady) return false;
     posting.current = true;
     setState(old => ({ ...old, running: true, error: '', activity: 'Sending…' }));
     let ticket;
+    // Capture the turn at Send, not after an autosave that may include the next draft.
+    const draftAtSend=workspace.currentDraft.current;
+    const submittedImages=text===draftAtSend.text?draftAtSend.images.map(image=>image.id):[];
+    const turnContext={...contextRef.current,...extra,references:draftAtSend.references};
     try {
       ticket = await workspace.beginSubmit();
       if (!ticket) { setState(old => ({ ...old, running: false })); return false; }
-      const result = await api.guppySend({ text, submissionId: crypto.randomUUID(), workspace: text === ticket.text ? {deviceId:ticket.deviceId,revision:ticket.revision} : undefined, context: { ...contextRef.current, ...extra, references: workspace.currentDraft.current.references } });
-      await workspace.finishSubmit(ticket,result,text);
+      const result = await api.guppySend({ text, images:submittedImages, submissionId: crypto.randomUUID(), workspace: text === ticket.text && JSON.stringify(submittedImages)===JSON.stringify(ticket.images) ? {deviceId:ticket.deviceId,revision:ticket.revision} : undefined, context: turnContext });
+      await workspace.finishSubmit(ticket,result,text,submittedImages);
       return true;
     } catch (error) {
       if (ticket) await workspace.finishSubmit(ticket,null,text);

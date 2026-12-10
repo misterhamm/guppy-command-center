@@ -18,7 +18,7 @@ app.use('/api', createAuth({
 const workspaceDirectory = mkdtempSync(path.join(os.tmpdir(), 'cc-browser-workspace-'));
 const workspace = new ChatWorkspace({ directory: workspaceDirectory });
 process.on('exit', () => rmSync(workspaceDirectory, {recursive:true,force:true}));
-const chat = chatFixture();
+const chat = chatFixture({images:workspace.images});
 app.use('/api/guppy', createChatRouter({ service: chat, workspace, heartbeatMs: 100 }));
 app.use(express.json());
 app.post('/api/__test/chat/reset', (_req, res) => { chat.reset(); res.json({ ok: true }); });

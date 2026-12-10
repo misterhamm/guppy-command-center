@@ -10,7 +10,7 @@ export default function Sidebar({ anyFailed }) {
   const { view, setView, tasks, projects, calendar, todayISO, nowMin, outage, syncedAgo, refresh, theme, setTheme, showToast, textScale, cycleTextScale, projectsEnabled, guppy } = useStore();
   const { setMenu, setSelId, setEvId, navCollapsed, setNavCollapsed, guppyOpen, revealWorkspace } = useDesk();
   const { open, attention } = taskCounts(tasks, todayISO);
-  const now = nowBar(todayEvents(calendar, todayISO), nowMin), nowEvent = now.current || now.next;
+  const now = nowBar(todayEvents(calendar, todayISO), nowMin), nowEvent = now.current || now.next || now.allDay;
   const nav = [{label:'Overview',view:'today',count:attention},{label:'To-do',view:'todo',count:open.length},...(projectsEnabled?[{label:'Projects',view:'projects',count:projects.length}]:[]),{label:'Calendar',view:'calendar'},{label:'Email',view:'email'}];
   const syncLabel = outage === 'notion' ? 'Notion unreachable' : outage === 'gcal' ? 'Calendar unreachable' : anyFailed ? 'Changes not synced' : syncedAgo == null ? 'Syncing…' : `Synced ${syncedAgo} min ago`;
   const tools = <>
@@ -26,7 +26,7 @@ export default function Sidebar({ anyFailed }) {
       <button type="button" aria-label="Open GUPPI chat" title="Chat with GUPPI" aria-pressed={guppyOpen} onClick={() => guppy.openChat()}><NavIcon name="chat"/><span className="nav-label">Chat</span>{guppy.running && <span className="nav-running" aria-label="GUPPI is working"/>}</button>
     </nav>
     <div className="nav-utilities">
-      {nowEvent && <button type="button" className="nav-event" title={`${now.kicker}: ${now.title} · ${now.sub}`} aria-label={`Open event: ${now.title}`} onClick={() => setEvId(nowEvent.id)}><NavIcon name="calendar"/>{!navCollapsed && <span><small>{now.kicker}</small><strong>{now.title}</strong><small>{now.sub}</small></span>}</button>}
+      {nowEvent && <button type="button" className="nav-event" title={`${now.kicker}: ${now.title} · ${now.sub}`} aria-label={`Open event: ${now.title}`} onClick={() => setEvId({id:nowEvent.id,dayISO:todayISO})}><NavIcon name="calendar"/>{!navCollapsed && <span><small>{now.kicker}</small><strong>{now.title}</strong><small>{now.sub}</small></span>}</button>}
       <div className={`nav-sync${anyFailed || outage ? ' has-error' : ''}`} role="status" title={syncLabel}><span className="nav-sync-dot"/><span className={navCollapsed ? 'guppy-sr-only' : ''}>{syncLabel}</span></div>
       {navCollapsed ? <details className="nav-tools"><summary aria-label="Utilities" title="Utilities"><NavIcon name="settings"/></summary><div className="nav-tools-menu">{tools}</div></details> : <div className="nav-tools-expanded">{tools}</div>}
     </div>

@@ -11,8 +11,9 @@ export function todayEvents(calendar, todayISO) {
 }
 
 export function currentAndNext(events, nowMin) {
-  const current = events.find(ev => ev.startMin <= nowMin && (ev.endMin || ev.startMin + 30) > nowMin);
-  const next = events.find(ev => ev.startMin > nowMin);
+  const timed=events.filter(event=>!event.allDay);
+  const current = timed.find(ev => ev.startMin <= nowMin && (ev.endMin || ev.startMin + 30) > nowMin);
+  const next = timed.find(ev => ev.startMin > nowMin);
   return { current, next };
 }
 
@@ -35,9 +36,12 @@ export function dayViews(days, todayISO, nowMin, P) {
   });
 }
 
-export function findEvent(calendar, id) {
-  for (const wk of ['this', 'next']) {
-    for (const d of calendar[wk] || []) {
+export function findEvent(calendar, value) {
+  const {id,dayISO}=typeof value==='object'&&value?value:{id:value};
+  for (const days of Object.values(calendar)) {
+    if(!Array.isArray(days))continue;
+    for (const d of days) {
+      if(dayISO&&d.iso!==dayISO)continue;
       const e = d.events.find(x => x.id === id);
       if (e) return { ...e, dayISO: d.iso, dayLabel: calDayLabel(d.iso) };
     }
@@ -48,8 +52,9 @@ export function findEvent(calendar, id) {
 // "Now bar" content for the sidebar / mobile now-line.
 export function nowBar(events, nowMin) {
   const { current, next } = currentAndNext(events, nowMin);
-  let kicker = 'NOW', title = 'No meetings right now';
-  let sub = next ? 'Next at ' + minLabel(next.startMin) : 'Clear for the rest of the day';
+  let kicker = 'NOW', title = 'No timed events right now';
+  const allDay=events.find(event=>event.allDay);
+  let sub = next ? 'Next at ' + minLabel(next.startMin) : allDay?'All-day events on the calendar':'No more timed events today';
   if (current) {
     title = current.title;
     sub = 'Until ' + minLabel(current.endMin || current.startMin + 30) + (current.location ? ' · ' + current.location : '');
@@ -57,5 +62,6 @@ export function nowBar(events, nowMin) {
     kicker = 'UP NEXT'; title = next.title;
     sub = 'in ' + (next.startMin - nowMin) + ' min' + (next.location ? ' · ' + next.location : '');
   }
-  return { kicker, title, sub, current, next };
+  if(!current&&!next&&allDay){kicker='TODAY';title=allDay.title;sub='All day';}
+  return { kicker, title, sub, current, next, allDay };
 }

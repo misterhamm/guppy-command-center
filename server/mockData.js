@@ -2,6 +2,7 @@
 // the real clock so the dashboard always looks alive. Offsets below are relative
 // to "today" and mirror the handoff's pinned TODAY_ISO of 2026-07-08.
 
+import { calendarWeekStart } from './calendar-range.js';
 import { todayISO as localToday, addDaysISO as addDays, dowOf } from './tz.js';
 
 const dIso = iso => new Date(iso + 'T12:00:00');
@@ -86,10 +87,8 @@ export function buildProjects() {
   }));
 }
 
-export function buildCalendar() {
-  const today = localToday();
-  const dow = dowOf(today); // 0 Sun … 6 Sat
-  const monday = addDays(today, dow === 0 ? -6 : 1 - dow);
+export function buildCalendar(weekStart) {
+  const monday = calendarWeekStart(weekStart);
   const week = (startIso, eventsByDay, keyPrefix) =>
     [0, 1, 2, 3, 4, 5, 6].map(i => {
       const iso = addDays(startIso, i);

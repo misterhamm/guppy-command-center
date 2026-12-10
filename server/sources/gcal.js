@@ -5,12 +5,13 @@
 // Falls back to /root/.hermes/google_token.json.
 //
 // Serves this week + next week (Mon–Sun) in the same shape as
-// mockData.buildCalendar. All-day events are skipped. Events titled
+// mockData.buildCalendar. All-day and multi-day events are projected onto every intersecting calendar date. Events titled
 // "Placeholder: …" get tag PLACEHOLDER. Conferencing links are extracted.
 
 import fs from 'node:fs';
 import { JWT } from 'google-auth-library';
-import { isoInTz, minutesInTz, mondayOfThisWeekISO, addDaysISO, midnightInTz } from '../tz.js';
+import { TZ, isoInTz, minutesInTz, addDaysISO, midnightInTz } from '../tz.js';
+import { calendarWeekStart, validCalendarDate } from '../calendar-range.js';
 
 const tokenPath = () => process.env.GOOGLE_TOKEN_PATH || '/root/.hermes/google_token.json';
 const keyPath = () => process.env.GOOGLE_SERVICE_ACCOUNT_KEY || process.env.GOOGLE_APPLICATION_CREDENTIALS;
@@ -166,8 +167,10 @@ function detectJoin(ev) {
 const stripHtml = s => (s || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
 
 function normalizeEvent(ev) {
-  const start = new Date(ev.start.dateTime);
-  const end = new Date(ev.end.dateTime);
+  const allDay=!!ev.start.date;
+  const start=allDay?null:new Date(ev.start.dateTime),end=allDay?null:new Date(ev.end?.dateTime);
+  if(allDay?(!validCalendarDate(ev.start.date)||!validCalendarDate(ev.end?.date)||ev.end.date<=ev.start.date):(!Number.isFinite(start.getTime())||!Number.isFinite(end.getTime())||end<=start))throw new Error('Calendar returned an invalid event interval');
+  const startDate=allDay?ev.start.date:isoInTz(start),endDate=allDay?addDaysISO(ev.end.date,-1):isoInTz(new Date(end.getTime()-1));
   const title = ev.summary || '(no title)';
   const tag = /^\s*\[?placeholder\b/i.test(title) ? 'PLACEHOLDER' : undefined;
   const attendees = (ev.attendees || [])
@@ -179,8 +182,10 @@ function normalizeEvent(ev) {
     id: ev.id,
     title,
     ...(tag ? { tag } : {}),
-    startMin: minutesInTz(start),
-    endMin: minutesInTz(end),
+    allDay,startDate,endDate,timeZone:TZ,
+    ...(allDay?{}:{startAt:start.toISOString(),endAt:end.toISOString()}),
+    startMin:allDay?0:minutesInTz(start),
+    endMin:allDay?1440:minutesInTz(end),
     location: ev.location || '',
     ...detectJoin(ev),
     attendees: attendees.length ? attendees : ['You'],
@@ -190,8 +195,8 @@ function normalizeEvent(ev) {
   };
 }
 
-export async function getCalendar() {
-  const mondayISO = mondayOfThisWeekISO();
+export async function getCalendar(weekStart) {
+  const mondayISO = calendarWeekStart(weekStart);
   const timeMin = midnightInTz(mondayISO);
   const timeMax = midnightInTz(addDaysISO(mondayISO, 14)); // exclusive third Monday
 
@@ -211,17 +216,22 @@ export async function getCalendar() {
     seenTokens.add(data.nextPageToken);
     url.searchParams.set('pageToken', data.nextPageToken);
   }
-  const items = allItems.filter(ev => ev.status !== 'cancelled' && ev.start && ev.start.dateTime);
+  const items = allItems.filter(ev => ev.status !== 'cancelled' && ev.start && (ev.start.dateTime || ev.start.date));
 
-  const byDay = {};
-  for (const ev of items) {
-    const iso = isoInTz(new Date(ev.start.dateTime));
-    (byDay[iso] = byDay[iso] || []).push(normalizeEvent(ev));
+  const byDay = Object.fromEntries(Array.from({length:14},(_,i)=>[addDaysISO(mondayISO,i),[]]));
+  for (const raw of items) {
+    const event=normalizeEvent(raw);
+    for(const iso of Object.keys(byDay)){
+      if(iso<event.startDate||iso>event.endDate)continue;
+      const startMin=event.allDay||iso>event.startDate?0:event.startMin;
+      const endMin=event.allDay?1440:(iso===isoInTz(new Date(event.endAt))?event.endMin:1440);
+      byDay[iso].push({...event,dayISO:iso,startMin,endMin,continuesBefore:iso>event.startDate,continuesAfter:iso<event.endDate});
+    }
   }
 
   const week = offset => [0, 1, 2, 3, 4, 5, 6].map(i => {
     const iso = addDaysISO(mondayISO, offset * 7 + i);
-    return { iso, events: (byDay[iso] || []).sort((a, b) => a.startMin - b.startMin) };
+    return { iso, events: (byDay[iso] || []).sort((a,b)=>Number(b.allDay)-Number(a.allDay)||a.startMin-b.startMin) };
   });
 
   return { this: week(0), next: week(1) };

@@ -37,7 +37,7 @@ export default function MobileApp() {
   const closeChat = () => { setView(lastMainView.current); requestAnimationFrame(() => document.querySelector('[aria-label="Open GUPPI chat"]')?.focus()); };
   const openReference = ref => {
     if (ref.type === 'task' && tasks.some(task => task.id === ref.id)) { setView('todo'); openTaskSheet(ref.id); }
-    else if (ref.type === 'event' && findEvent(store.calendar, ref.id)) { setView('calendar'); setStack([{type:'event',id:ref.id}]); }
+    else if (ref.type === 'event' && findEvent(store.eventCalendar, ref.id)) { setView('calendar'); setStack([{type:'event',id:ref.id}]); }
     else if (ref.type === 'email' && store.emailItems.some(item=>item.id===ref.id)) { setStack([]); setView('email'); requestAnimationFrame(()=>[...document.querySelectorAll('[data-email-id]')].find(el=>el.dataset.emailId===ref.id)?.scrollIntoView({block:'center'})); }
     else showToast('That item is no longer in the current dashboard.');
   };
@@ -135,7 +135,7 @@ export default function MobileApp() {
         {view === 'chat' && <section className="mobile-chat" role="region" aria-label="GUPPI chat" onKeyDown={event=>{if(event.key==='Escape')closeChat();}}><GuppyConversation onOpenReference={openReference}/></section>}
 
         {/* FAB */}
-        {view !== 'email' && view !== 'chat' && <div onClick={() => push({ type: 'qa' })} tabIndex={0} style={{ position: 'absolute', right: 16, bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))', width: 54, height: 54, borderRadius: 99, background: 'var(--green)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 26, fontWeight: 600, boxShadow: '0 6px 18px var(--shadow-deep)', cursor: 'pointer', zIndex: 30 }}>+</div>}
+        {view !== 'email' && view !== 'chat' && view !== 'calendar' && <div onClick={() => push({ type: 'qa' })} tabIndex={0} style={{ position: 'absolute', right: 16, bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))', width: 54, height: 54, borderRadius: 99, background: 'var(--green)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 26, fontWeight: 600, boxShadow: '0 6px 18px var(--shadow-deep)', cursor: 'pointer', zIndex: 30 }}>+</div>}
 
         {/* bottom nav */}
         <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, background: 'var(--card)', borderTop: '1px solid var(--line)', display: 'flex', padding: '6px 8px calc(14px + env(safe-area-inset-bottom, 6px))', zIndex: 30 }}>

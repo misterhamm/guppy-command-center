@@ -7,7 +7,7 @@ import { taskView, eventKind, eventView } from '../../lib/enrich.js';
 import { concernDot } from '../../lib/themes.js';
 import { findEvent, todayEvents, currentAndNext } from '../../lib/calendar.js';
 import { isStale, nextLate, nextDueNow, PRIORITIES, STATUSES, NOTION_URL, titleCase, PROJECT_STATUSES, LIFE_AREAS, ENERGY_LEVELS, ESTIMATES, CONTEXTS, normalizeLifeArea } from '../../lib/logic.js';
-import { fmtShort, timeRange } from '../../lib/dates.js';
+import { fmtShort } from '../../lib/dates.js';
 
 function Pill({ label, active, onClick, P }) {
   return (
@@ -21,7 +21,7 @@ function Kicker({ children, mt = 0 }) {
 
 export default function Sheets() {
   const store = useStore();
-  const { P, tasks, projects, calendar, clients, todayISO, nowMin, tomorrowISO, nextMonISO, nextWeekISO, toggleTask, snoozeTask, saveTask, deleteTask, saveProject, uploadLogo, logos, logoFor, showToast, qa, qaSet, qaAdd, qaPrefill, effectiveQa, projectsEnabled } = store;
+  const { P, tasks, projects, calendar, eventCalendar, clients, todayISO, nowMin, tomorrowISO, nextMonISO, nextWeekISO, toggleTask, snoozeTask, saveTask, deleteTask, saveProject, uploadLogo, logos, logoFor, showToast, qa, qaSet, qaAdd, qaPrefill, effectiveQa, projectsEnabled } = store;
   const { stack, push, pop, closeAll, dr, setDr, drSync, setDrSync, openTaskSheet } = useMob();
 
   const [projDraft, setProjDraft] = useState(null); // { id, status, concernsText, statusText } while editing
@@ -40,7 +40,7 @@ export default function Sheets() {
     if (item.type === 'task') return 'Edit task';
     if (item.type === 'actions') return 'Quick actions';
     if (item.type === 'qa') return 'Add task';
-    if (item.type === 'event') { const e = findEvent(calendar, item.id); return e ? e.title.replace(/^\s*\[?placeholder\]?\s*[:\-]?\s*/i, '') : 'Event'; }
+    if (item.type === 'event') { const e = findEvent(eventCalendar, {id:item.id,dayISO:item.dayISO}); return e ? e.title.replace(/^\s*\[?placeholder\]?\s*[:\-]?\s*/i, '') : 'Event'; }
     if (item.type === 'project') { const p = projects.find(x => x.id === item.id); return p ? p.name : 'Project'; }
     return '';
   };
@@ -277,7 +277,7 @@ export default function Sheets() {
   }
 
   if (top.type === 'event') {
-    const ev = findEvent(calendar, top.id);
+    const ev = findEvent(eventCalendar, {id:top.id,dayISO:top.dayISO});
     if (!ev) return null;
     const { next } = currentAndNext(todayEvents(calendar, todayISO), nowMin);
     const kind = eventKind(ev, ev.dayISO, todayISO, nowMin, next && next.id === ev.id);
@@ -285,11 +285,12 @@ export default function Sheets() {
     content = (
       <>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>{ev.dayLabel} · <span style={{ fontVariantNumeric: 'tabular-nums' }}>{timeRange(ev.startMin, ev.endMin)}</span></span>
+          <span style={{ fontSize: 12.5, color: 'var(--muted)', fontWeight: 600 }}>{ev.dayLabel} · <span style={{ fontVariantNumeric: 'tabular-nums' }}>{v.time}</span></span>
           {v.hasTag && <span style={{ fontSize: 10, fontWeight: 800, color: v.tagColor, background: v.tagBg, padding: '2px 7px', borderRadius: 4, letterSpacing: '.03em' }}>{v.tag}</span>}
         </div>
+        {(v.detailInterval||v.rangeLabel)&&<p className="calendar-event-note">{v.detailInterval||v.rangeLabel}</p>}
         <div style={{ display: 'grid', gridTemplateColumns: projectsEnabled ? '1fr 1fr' : '1fr', gap: 8, marginTop: 14, padding: '11px 12px', background: 'var(--card-alt)', borderRadius: 10 }}>
-          <div><div style={{ fontSize: 10, fontWeight: 800, color: 'var(--muted)', letterSpacing: '.04em' }}>WHERE</div><div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 1 }}>{ev.location || 'None — blocked time'}</div></div>
+          <div><div style={{ fontSize: 10, fontWeight: 800, color: 'var(--muted)', letterSpacing: '.04em' }}>WHERE</div><div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 1 }}>{ev.location || 'No location'}</div></div>
           {projectsEnabled && <div><div style={{ fontSize: 10, fontWeight: 800, color: 'var(--muted)', letterSpacing: '.04em' }}>CLIENT · PROJECT</div><div style={{ fontSize: 12.5, fontWeight: 700, marginTop: 1 }}>{ev.project ? ev.client + ' · ' + ev.project : (ev.client || 'Internal')}</div></div>}
         </div>
         {!!ev.join && kind !== 'past' && (
@@ -304,7 +305,7 @@ export default function Sheets() {
         <div style={{ fontWeight: 800, color: 'var(--muted)', fontSize: 10.5, letterSpacing: '.04em', marginTop: 14 }}>AGENDA</div>
         <div style={{ fontSize: 13.5, color: 'var(--ink)', lineHeight: 1.5, marginTop: 4 }}>{ev.agenda}</div>
         <AskGuppyButton reference={{type:'event',id:ev.id,title:ev.title}}/>
-        <div onClick={() => { qaPrefill(projectsEnabled ? { client: ev.client || '', project: ev.project || '' } : {}); closeAll(); push({ type: 'qa' }); }} tabIndex={0} style={{ marginTop: 14, border: '1.5px dashed var(--green)', borderRadius: 10, padding: '11px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer', opacity: 0.9 }}>+ Add task from this meeting</div>
+        <div onClick={() => { qaPrefill(projectsEnabled ? { client: ev.client || '', project: ev.project || '' } : {}); closeAll(); push({ type: 'qa' }); }} tabIndex={0} style={{ marginTop: 14, border: '1.5px dashed var(--green)', borderRadius: 10, padding: '11px 0', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer', opacity: 0.9 }}>+ Add task from this event</div>
         {projectsEnabled && !!ev.project && (
           <div onClick={() => { const p = projects.find(x => x.name === ev.project); if (p) push({ type: 'project', id: p.id }); }} tabIndex={0} style={{ marginTop: 8, border: '1px solid var(--line2)', borderRadius: 10, padding: '11px 12px', textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--green)', cursor: 'pointer' }}>Open project: {ev.project} →</div>
         )}
@@ -378,7 +379,7 @@ export default function Sheets() {
   return (
     <div style={{ position: 'absolute', inset: 0, zIndex: 50 }}>
       <div onClick={closeAll} style={{ position: 'absolute', inset: 0, background: 'rgba(18,16,12,.42)' }} />
-      <div onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', background: 'var(--card)', borderRadius: '20px 20px 0 0', animation: 'sheetUp .22s ease', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div role={top.type==='event'?'dialog':undefined} aria-modal={top.type==='event'?true:undefined} aria-label={top.type==='event'?'Event details':undefined} onClick={e => e.stopPropagation()} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '88%', background: 'var(--card)', borderRadius: '20px 20px 0 0', animation: 'sheetUp .22s ease', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ flex: 'none', display: 'grid', placeItems: 'center', padding: '8px 0 2px' }}>
           <span style={{ width: 38, height: 4.5, borderRadius: 99, background: 'var(--box-border)' }} />
         </div>

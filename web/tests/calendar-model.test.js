@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {currentAndNext,findEvent} from '../src/lib/calendar.js';
+import {eventView,eventKind} from '../src/lib/enrich.js';
+import {THEMES} from '../src/lib/themes.js';
+test('overnight detail text retains both endpoint times in the configured zone',()=>{const v=eventView({title:'Overnight',startMin:1410,endMin:1440,startAt:'2026-12-13T04:30:00Z',endAt:'2026-12-13T06:30:00Z',timeZone:'America/Detroit',continuesAfter:true},'plain',THEMES.light);assert.match(v.detailInterval,/11:30.*PM/);assert.match(v.detailInterval,/1:30.*AM/);assert.match(v.detailInterval,/EST/);});
+const allDay={id:'trip',title:'Trip',allDay:true,startDate:'2026-12-11',endDate:'2026-12-13',startMin:0,endMin:1440};
+test('all-day events never occupy Now or Up next',()=>{const timed={id:'call',startMin:600,endMin:660};assert.equal(currentAndNext([allDay,timed],615).current.id,'call');assert.equal(currentAndNext([allDay],615).current,undefined);assert.equal(currentAndNext([allDay,timed],500).next.id,'call');});
+test('all-day and continuation labels describe the true event interval',()=>{const v=eventView(allDay,'plain',THEMES.light);assert.equal(v.time,'All day');assert.ok(v.rangeLabel.includes('2026'));assert.equal(eventKind(allDay,'2026-12-12','2026-12-12',900,false),'plain');assert.match(eventView({startMin:1410,endMin:1440,continuesAfter:true},'plain',THEMES.light).time,/From 11:30/);assert.match(eventView({startMin:0,endMin:90,continuesBefore:true},'plain',THEMES.light).time,/Until 1:30/);});
+test('event details retain the selected date and can resolve a loaded browsed week',()=>{const data={this:[{iso:'2026-12-11',events:[allDay]},{iso:'2026-12-12',events:[allDay]}],next:[],browsed:[{iso:'2027-01-04',events:[{id:'future',title:'Future'}]}]};assert.equal(findEvent(data,{id:'trip',dayISO:'2026-12-12'}).dayISO,'2026-12-12');assert.equal(findEvent(data,'future').title,'Future');});

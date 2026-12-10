@@ -43,7 +43,7 @@ export default function DesktopApp() {
   const revealWorkspace = () => { if (fullPage) { setGuppyOpen(false); setChatFull(false); if (view === 'chat') setView(previousMainView.current); } };
   const openReference = ref => {
     if (ref.type === 'task' && tasks.some(task => task.id === ref.id)) { revealWorkspace(); setView('todo'); openDrawer(ref.id); }
-    else if (ref.type === 'event' && findEvent(store.calendar, ref.id)) { revealWorkspace(); setView('calendar'); setEvId(ref.id); }
+    else if (ref.type === 'event' && findEvent(store.eventCalendar, ref.id)) { revealWorkspace(); setView('calendar'); setEvId(ref.id); }
     else if (ref.type === 'email' && store.emailItems.some(item => item.id === ref.id)) { revealWorkspace(); setView('email'); requestAnimationFrame(() => [...document.querySelectorAll('[data-email-id]')].find(el => el.dataset.emailId === ref.id)?.scrollIntoView({ block:'center' })); }
     else showToast('That item is no longer in the current dashboard.');
   };

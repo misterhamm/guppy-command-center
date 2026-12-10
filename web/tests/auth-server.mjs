@@ -28,6 +28,6 @@ app.get('/api/__test/chat/state', (_req, res) => res.json(chat.inspect()));
 app.get('/api/tasks', (_req, res) => res.json({ tasks: buildTasks(), source: 'test-fixture' }));
 app.get('/api/email-review', (_req, res) => res.json({ source: 'test-fixture', items: [], reviewedAt: new Date().toISOString(), scanStart: null, scanEnd: null, pending: false }));
 app.get('/api/email-review/archive-actions', (_req, res) => res.json({ actions: [] }));
-app.get('/api/calendar', (_req, res) => res.json({ weeks: buildCalendar(), source: 'test-fixture' }));
+app.get('/api/calendar', (req,res)=>{try{res.json({weeks:buildCalendar(req.query.weekStart),source:'test-fixture'});}catch(error){res.status(400).json({error:error.message});}});
 app.use(express.static(new URL('../.test-build', import.meta.url).pathname));
 app.listen(8799, '127.0.0.1');

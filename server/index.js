@@ -15,6 +15,7 @@ import { readEmailReview } from './sources/email-review.js';
 import { emailCompletionHandler } from './email-completion.js';
 import { createEmailArchiveRouter } from './email-archive-router.js';
 import { createChatRouter } from './chat-router.js';
+import { calendarWeekStart, trimCalendarCache } from './calendar-range.js';
 import { createFileAuth } from './auth.js';
 
 const app = express();
@@ -42,7 +43,10 @@ async function cached(key, fn) {
   if (inFlight.has(key)) return inFlight.get(key);
   const revision = cacheRevision.get(key) || 0;
   const pending = Promise.resolve().then(fn).then(value => {
-    if ((cacheRevision.get(key) || 0) === revision) cache.set(key, { at: Date.now(), value });
+    if ((cacheRevision.get(key) || 0) === revision) {
+      cache.set(key, { at: Date.now(), value });
+      if (key.startsWith('calendar:')) trimCalendarCache(cache);
+    }
     return value;
   }).finally(() => { if (inFlight.get(key) === pending) inFlight.delete(key); });
   inFlight.set(key, pending);
@@ -171,10 +175,15 @@ app.get('/api/aliases', async (_req, res) => {
   res.json({ aliases: {}, source: 'mock' });
 });
 
-app.get('/api/calendar', async (_req, res) => {
+app.get('/api/calendar', async (req, res) => {
+  let weekStart;
+  try {
+    if (Object.keys(req.query).some(key => key !== 'weekStart')) throw new Error('Invalid calendar query');
+    weekStart = calendarWeekStart(req.query.weekStart);
+  } catch (error) { return res.status(400).json({ error: error.message }); }
   if (gcal.configured()) {
     try {
-      let weeks = await cached('calendar', () => gcal.getCalendar());
+      let weeks = await cached('calendar:'+weekStart, () => gcal.getCalendar(weekStart));
       // Link events to clients/projects via names + Notion aliases
       if (notion.configured()) {
         try {
@@ -192,7 +201,7 @@ app.get('/api/calendar', async (_req, res) => {
     }
     catch (e) { console.error('[gcal] getCalendar failed:', e.message); return res.status(502).json({ error: String(e.message || e) }); }
   }
-  res.json({ weeks: buildCalendar(), source: 'mock' });
+  res.json({ weeks: buildCalendar(weekStart), source: 'mock' });
 });
 
 // Curated scheduled-triage findings, not a new inbox scan.

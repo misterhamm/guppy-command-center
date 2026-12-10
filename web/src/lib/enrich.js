@@ -2,7 +2,8 @@
 // prototypes' enrich()/enrichEv()/project mapping so desktop and mobile share
 // one set of rules.
 
-import { dueMeta, timeRange } from './dates.js';
+import { calendarRangeLabel, calendarClockLabel, calendarIntervalLabel } from './calendar-dates.js';
+import { dueMeta } from './dates.js';
 import { concernDot } from './themes.js';
 import { isStale, staleDays, JOIN_URLS, normalizeLifeArea } from './logic.js';
 
@@ -56,7 +57,7 @@ export function projectView(p, tasks, P, todayISO) {
 // whole day's events.
 export function eventKind(ev, dayISO, todayISO, nowMin, isNext) {
   const placeholder = !!ev.tag || /^\s*\[?placeholder\b/i.test(ev.title || '');
-  const past = dayISO < todayISO || (dayISO === todayISO && (ev.endMin || ev.startMin + 30) <= nowMin);
+  const past = dayISO < todayISO || (dayISO === todayISO && !ev.allDay && (ev.endMin ?? ev.startMin + 30) <= nowMin);
   if (placeholder) return 'placeholder';
   if (past) return 'past';
   if (isNext) return 'next';
@@ -77,8 +78,10 @@ export function eventView(ev, kind, P) {
     tag, hasTag: !!tag,
     past: kind === 'past',
     displayTitle: kind === 'placeholder' ? (ev.title || '').replace(/^\s*\[?placeholder\]?\s*[:\-]?\s*/i, '') : ev.title,
-    time: timeRange(ev.startMin, ev.endMin),
-    locLabel: ev.location || 'No room',
+    time: ev.allDay?'All day':ev.continuesBefore&&ev.continuesAfter?'Continues all day':ev.continuesBefore?'Until '+(ev.endMin===1440?'midnight':calendarClockLabel(ev.endMin)):ev.continuesAfter?'From '+calendarClockLabel(ev.startMin):ev.endMin===1440?calendarClockLabel(ev.startMin)+' – midnight':calendarClockLabel(ev.startMin)+' – '+calendarClockLabel(ev.endMin??ev.startMin+30),
+    detailInterval:!ev.allDay&&(ev.continuesBefore||ev.continuesAfter||ev.endMin===1440)?calendarIntervalLabel(ev.startAt,ev.endAt,ev.timeZone):'',
+    rangeLabel:ev.startDate&&ev.endDate&&ev.startDate!==ev.endDate?calendarRangeLabel(ev.startDate,ev.endDate):'',
+    locLabel: ev.location || 'No location',
     hasJoin: !!ev.join && kind !== 'past',
     join: ev.join,
     joinUrl: ev.joinUrl || JOIN_URLS[ev.join] || '#'

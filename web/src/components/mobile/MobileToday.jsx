@@ -1,53 +1,28 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { useStore } from '../../state/store.jsx';
 import { useMob } from './MobileApp.jsx';
 import TaskCard from './TaskCard.jsx';
 import ReorderList from './ReorderList.jsx';
 import MobileScroll from './MobileScroll.jsx';
 import EmailSection from '../shared/EmailSection.jsx';
+import OverviewCalendar from '../shared/OverviewCalendar.jsx';
 import { lifeAreaSummaries, nextGoodMove, todayGroups } from '../../lib/selectors.js';
-import { todayEvents, currentAndNext, dayViews } from '../../lib/calendar.js';
 import { projectView } from '../../lib/enrich.js';
-import { minLabel } from '../../lib/dates.js';
 
 export default function MobileToday() {
-  const { tasks, calendar, orderedProjects, projects, todayISO, nowMin, P, setView, logoFor, projectsEnabled } = useStore();
+  const { tasks, orderedProjects, projects, todayISO, P, setView, logoFor, projectsEnabled } = useStore();
   const { push, openTaskSheet, reorderMode, setReorderMode } = useMob();
 
   const groups = todayGroups(tasks, todayISO);
   const areas = lifeAreaSummaries(tasks, todayISO);
   const nextMove = nextGoodMove(tasks, todayISO);
-  const evs = todayEvents(calendar, todayISO);
-  const { current, next } = currentAndNext(evs, nowMin);
-  const stripDay = dayViews([{ iso: todayISO, events: evs }], todayISO, nowMin, P)[0];
-
-  let nowTitle = 'No meetings right now';
-  let nowSub = next ? 'next at ' + minLabel(next.startMin) : 'clear day';
-  if (current) { nowTitle = current.title; nowSub = 'until ' + minLabel(current.endMin || current.startMin + 30); }
-  else if (next) { nowTitle = next.title; nowSub = 'in ' + (next.startMin - nowMin) + ' min' + (next.location ? ' · ' + next.location : ''); }
-
   const projViews = orderedProjects.map(p => ({ p, v: projectView(p, tasks, P, todayISO) }));
   const radarTop = projViews.slice(0, 3);
   const radarRest = projViews.slice(3);
 
-  // horizontal drag-scroll for the calendar strip
-  const strip = useRef({});
-  const stripDown = e => { const el = e.currentTarget; strip.current = { el, x: e.clientX, l: el.scrollLeft }; try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } };
-  const stripMove = e => { const s = strip.current; if (!s.el) return; s.el.scrollLeft = s.l - (e.clientX - s.x); };
-  const stripUp = () => { strip.current = {}; };
-
   return (
     <MobileScroll style={{ padding: '2px 16px calc(96px + env(safe-area-inset-bottom, 0px))' }}>
-      {/* now line — tap for event details */}
-      <div
-        onClick={() => { const ev = current || next; if (ev) push({ type: 'event', id: ev.id }); }}
-        tabIndex={0}
-        style={{ display: 'flex', alignItems: 'center', gap: 7, background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: '8px 12px', margin: '4px 0 10px', cursor: (current || next) ? 'pointer' : 'default' }}
-      >
-        <span style={{ width: 7, height: 7, borderRadius: 99, background: 'var(--green)', flex: 'none' }} />
-        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--ink)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nowTitle}</span>
-        <span style={{ fontSize: 11.5, color: 'var(--muted)', flex: 'none', marginLeft: 'auto' }}>{nowSub}{(current || next) ? ' ›' : ''}</span>
-      </div>
+      <OverviewCalendar onOpen={event=>push({type:'event',...event})}/>
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '10px 0 7px' }}>
         <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink)' }}>Life Areas</span>
@@ -84,28 +59,6 @@ export default function MobileToday() {
         </React.Fragment>
       ))}
       <div style={{ fontSize: 11, color: 'var(--muted)', margin: '-4px 2px 12px' }}>Tap to edit · hold a task for quick actions</div>
-
-      {/* calendar strip */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, margin: '6px 0 6px' }}>
-        <span style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--ink)' }}>Calendar</span>
-        <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{next ? 'next ' + minLabel(next.startMin) : ''}</span>
-        <span onClick={() => setView('calendar')} tabIndex={0} style={{ marginLeft: 'auto', fontSize: 12, fontWeight: 700, color: 'var(--green)', cursor: 'pointer' }}>Week view →</span>
-      </div>
-      <div className="mobile-scroll-x" onPointerDown={stripDown} onPointerMove={stripMove} onPointerUp={stripUp} onPointerCancel={stripUp} style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '2px 16px 6px', cursor: 'grab', touchAction: 'pan-x pan-y' }}>
-        {stripDay && stripDay.events.map(ev => (
-          <div key={ev.id} onClick={() => push({ type: 'event', id: ev.id })} tabIndex={0} style={{ flex: 'none', width: 170, border: ev.stripBorder, borderRadius: 10, padding: '9px 11px', background: ev.bg, opacity: ev.opacity, cursor: 'pointer' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: ev.timeColor, fontVariantNumeric: 'tabular-nums' }}>{ev.time}</div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: ev.titleColor, marginTop: 1, lineHeight: 1.25 }}>{ev.displayTitle}</div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-              <span style={{ fontSize: 11, color: 'var(--muted)' }}>{ev.locLabel}</span>
-              {ev.hasJoin && <a href={ev.joinUrl} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ fontSize: 10, fontWeight: 800, color: 'var(--green)', background: 'var(--green-soft)', padding: '1px 5px', borderRadius: 4 }}>{ev.join} ↗</a>}
-            </div>
-          </div>
-        ))}
-        {stripDay && stripDay.events.length === 0 && (
-          <div style={{ fontSize: 12.5, color: 'var(--muted)', padding: '8px 4px' }}>No meetings today — clear day.</div>
-        )}
-      </div>
 
       {projectsEnabled && (
         <>

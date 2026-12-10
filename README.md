@@ -10,7 +10,7 @@ Built from the design handoff in [`design_handoff_command_center/`](design_hando
 - **`server/`** — small Node/Express API that the SPA talks to:
   - `GET /api/tasks` · `POST /api/tasks` · `PATCH /api/tasks/:id`
   - `GET /api/projects` (read-only)
-  - `GET /api/calendar` (this week + next week, Mon–Sun)
+  - `GET /api/calendar` (this week + next week, Mon–Sun); optional `?weekStart=YYYY-MM-DD` selects a real Monday
   - `GET /api/guppy/chat` · `POST /api/guppy/chat` · `GET /api/guppy/events` (SSE) · `POST /api/guppy/stop` · `POST /api/guppy/respond`
   - `GET /api/health`
 - **`design_handoff_command_center/`** — the design reference (prototypes, screenshots, seed data). Not production code.
@@ -34,7 +34,7 @@ The deployed API selects configured adapters automatically. Unconfigured adapter
 | Source | Adapter | Wire-up |
 | --- | --- | --- |
 | Notion (tasks + projects) | `server/sources/notion.js` | Set `NOTION_TOKEN` + DB ids; normalize "Master To Do" and "Project Check-ins" into the shapes in `mockData.js`. Personal-mode fields such as Area, Energy, Estimate, and Context are optional and discovered at runtime. |
-| Google Calendar (read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Both weeks include Monday through Sunday, using dashboard-timezone midnight boundaries and all Google result pages. Timed events only; all-day entries remain excluded. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
+| Google Calendar (read-only) | `server/sources/gcal.js` | Set `GOOGLE_CALENDAR_ID` + server-side credentials. Both weeks include Monday through Sunday, using dashboard-timezone midnight boundaries and all Google result pages. All-day and timed multi-day events appear on each intersecting date, keeping original Google IDs and full intervals. All-day Google end dates remain exclusive when projecting the inclusive displayed range. Extract conferencing links for join chips; `Placeholder:` titles get the placeholder treatment. |
 | GUPPI / Hermes chat | `server/hermes-rpc.js`, `server/chat-service.js` | Uses the existing default-profile Hermes native gateway over loopback, with single-use tickets obtained server-side through `hermes gateway attach --json`. Same configured agent, memory and tools; a dedicated Command Center conversation, separate from Telegram. No canned fallback. |
 
 Task/calendar routes select configured adapters automatically. Chat always requires the real local Hermes gateway and returns an explicit unavailable error if it cannot connect.
@@ -50,6 +50,17 @@ Task/calendar routes select configured adapters automatically. Chat always requi
 Main workspace, mobile content, sidebar, and chat transcript use slim, theme-aware native scrollbars, with a standards fallback and native forced-colors behavior. Collapsed navigation controls are 44px squares with centered SVGs; the chat activity badge is positioned independently so it cannot shift the icon.
 
 Client-side persisted state: theme/text-size preferences, `cc-radar-order`, `cc-sweep-done`, and non-sensitive layout/device metadata described below (localStorage).
+
+## Personal calendar
+
+Calendar is the first Overview section on desktop and mobile, ahead of quick capture, life areas, email, and tasks. Today's all-day/timed entries share event cards with the full agenda, including conferencing links, AM/PM times, continuation labels, and full multi-day date spans. Overnight details include both endpoint times and the configured timezone abbreviation. Busy days use bounded native scrolling rather than an unbounded dashboard section.
+
+The Calendar tab has previous/following week arrows, This week/Next week shortcuts, and Go to date (opens that date's Monday). Navigation supports 1900–2200 without modifying Google events. Mobile Add task lives in this toolbar instead of floating over event text. Calendar remains read-only; editing events stays in Google Calendar.
+
+- `GET /api/calendar?weekStart=YYYY-MM-DD` requires one valid Monday. Invalid/non-Monday/duplicate selectors are 400s before provider access. Both returned weeks have seven date groups; the query uses timezone-aware, exclusive midnight boundaries and every Google result page.
+- Each event retains its original `id`, full `startDate/endDate` (inclusive last date), and, for timed entries, `startAt/endAt`. Day slices carry `dayISO`, `startMin/endMin` clamped to 0–1440, and continuation flags. Expansion is bounded to the 14 returned dates, including events overlapping either query edge.
+- All-day entries sort first and never occupy timed Now/Up next. Empty states say No events only for loaded groups; loading and failed fetches remain explicit, with Retry for browsed weeks.
+- Today's default feed remains separate from browsing, so jumping into another month cannot change Overview/Now. Late responses from abandoned selections are ignored. The server retains at most 16 cached calendar ranges; the browser keeps eight loaded weeks in memory, not browser storage. Loaded browsed events remain resolvable from details and explicit chat references. Ordinary clicks retain the selected date for repeated multi-day IDs.
 
 ## GUPPI chat
 

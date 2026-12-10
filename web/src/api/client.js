@@ -45,7 +45,7 @@ export const api = {
   getAliases: () => req('GET', '/aliases'),
   getProjects: () => req('GET', '/projects'),
   patchProject: (id, patch) => req('PATCH', '/projects/' + encodeURIComponent(id), patch),
-  getCalendar: () => req('GET', '/calendar'),
+  getCalendar: weekStart => req('GET', '/calendar'+(weekStart?'?weekStart='+encodeURIComponent(weekStart):'')),
   getLogos: () => req('GET', '/logos'),
   uploadLogo: (projectId, dataUrl) => req('POST', '/logos', { projectId, dataUrl }),
   guppyWorkspace: deviceId => req('GET', '/guppy/workspace?deviceId=' + encodeURIComponent(deviceId)),

@@ -3,11 +3,11 @@ import { useStore } from '../../state/store.jsx';
 import { useDesk } from './DesktopApp.jsx';
 import QuickAddCard from './QuickAddCard.jsx';
 import EmailSection from '../shared/EmailSection.jsx';
+import OverviewCalendar from '../shared/OverviewCalendar.jsx';
 import TaskRow from './TaskRow.jsx';
 import RadarGrid from './RadarGrid.jsx';
 import { lifeAreaSummaries, nextGoodMove, todayGroups, taskCounts } from '../../lib/selectors.js';
-import { todayEvents, currentAndNext, dayViews } from '../../lib/calendar.js';
-import { minLabel, dIso } from '../../lib/dates.js';
+import { dIso } from '../../lib/dates.js';
 
 function sweptToday() {
   try { return localStorage.getItem('cc-sweep-done') === new Date().toDateString(); } catch (e) { return false; }
@@ -15,16 +15,14 @@ function sweptToday() {
 
 export default function TodayView() {
   const store = useStore();
-  const { tasks, projects, calendar, todayISO, nowMin, tomorrowISO, nextMonISO, P, setView, showToast, snoozeTask, projectsEnabled } = store;
+  const { tasks, projects, todayISO, tomorrowISO, nextMonISO, P, setView, showToast, snoozeTask, projectsEnabled } = store;
   const { setEvId, setMenu, listIdsRef, openDrawer } = useDesk();
 
   const groups = todayGroups(tasks, todayISO);
   const areas = lifeAreaSummaries(tasks, todayISO);
   const nextMove = nextGoodMove(tasks, todayISO);
   const { odCount, tdCount, attention } = (() => { const c = taskCounts(tasks, todayISO); return { ...c, attention: c.attention }; })();
-  const evs = todayEvents(calendar, todayISO);
-  const { current, next } = currentAndNext(evs, nowMin);
-  const stripDay = dayViews([{ iso: todayISO, events: evs }], todayISO, nowMin, P)[0];
+
 
   listIdsRef.current = groups.flatMap(g => g.raw.map(t => t.id));
 
@@ -54,6 +52,7 @@ export default function TodayView() {
         <div style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--muted)' }}>{dayPart}, Chris — {odCount} overdue, {tdCount} due today.</div>
       </div>
 
+      <OverviewCalendar onOpen={event=>{setEvId(event);setMenu(null);}}/>
       <QuickAddCard variant="today" />
 
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
@@ -139,34 +138,6 @@ export default function TodayView() {
           </div>
         </React.Fragment>
       ))}
-
-      {/* Calendar strip */}
-      <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, padding: '12px 14px', marginBottom: 18, display: 'flex', alignItems: 'stretch', gap: 10 }}>
-        <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', justifyContent: 'center', paddingRight: 12, borderRight: '1px solid var(--line-soft)' }}>
-          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.05em', textTransform: 'uppercase', color: 'var(--muted)' }}>Calendar</div>
-          <div style={{ fontSize: 12, color: 'var(--soft)', fontWeight: 600, marginTop: 2 }}>
-            {next ? 'Next: ' + minLabel(next.startMin) : current ? 'Now: ' + current.title : 'Done for today'}
-          </div>
-        </div>
-        <div style={{ flex: 1, display: 'flex', gap: 8, minWidth: 0 }}>
-          {stripDay && stripDay.events.length > 0 ? stripDay.events.map(ev => (
-            <div key={ev.id} onClick={() => { setEvId(ev.id); setMenu(null); }} tabIndex={0} style={{ flex: ev.tag === 'UP NEXT' ? 1.3 : 1, border: ev.stripBorder, borderRadius: 8, padding: '8px 10px', background: ev.bg, opacity: ev.opacity, cursor: 'pointer', minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 11.5, fontWeight: 700, color: ev.timeColor, fontVariantNumeric: 'tabular-nums' }}>{ev.time}</span>
-                {ev.hasTag && <span style={{ fontSize: 10, fontWeight: 800, color: ev.tagColor, background: ev.tagBg, padding: '1px 5px', borderRadius: 4, letterSpacing: '.03em' }}>{ev.tag}</span>}
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: ev.titleColor, marginTop: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.displayTitle}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 1 }}>
-                <span style={{ fontSize: 11.5, color: 'var(--muted)' }}>{ev.locLabel}</span>
-                {ev.hasJoin && <a href={ev.joinUrl} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} style={{ fontSize: 10.5, fontWeight: 800, color: 'var(--green)', background: 'var(--green-soft)', padding: '1px 6px', borderRadius: 4 }}>{ev.join} ↗</a>}
-              </div>
-            </div>
-          )) : (
-            <div style={{ display: 'flex', alignItems: 'center', fontSize: 12.5, color: 'var(--muted)', padding: '0 4px' }}>No meetings today — clear day.</div>
-          )}
-        </div>
-        <div onClick={() => setView('calendar')} tabIndex={0} style={{ flex: 'none', display: 'flex', alignItems: 'center', fontSize: 12, fontWeight: 700, color: 'var(--green)', cursor: 'pointer' }}>Week view →</div>
-      </div>
 
       {projectsEnabled && (
         <>

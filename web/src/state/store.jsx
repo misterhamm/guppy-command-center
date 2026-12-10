@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { api } from '../api/client.js';
 import { useGuppyChat } from './guppy.js';
+import { useCalendarNavigation } from './calendar-navigation.js';
 import { visibleEmails, isClosedTask } from '../lib/email.js';
 import { THEMES } from '../lib/themes.js';
 import { localTodayISO, nowMinutes, addDays, nextMonday, fmtShort, dueMeta, endOfWeekISO } from '../lib/dates.js';
@@ -61,6 +62,7 @@ export function StoreProvider({ children }) {
   const emailItems = useMemo(() => visibleEmails(emailReview, tasks), [emailReview, tasks]);
   const [projects, setProjects] = useState([]);
   const [calendar, setCalendar] = useState({ this: [], next: [] });
+  const [calendarLoading,setCalendarLoading]=useState(true),[calendarError,setCalendarError]=useState(false);
   const [radarOrder, setRadarOrder] = useState([]);
   const [todayISO, setTodayISO] = useState(localTodayISO);
   const [nowMin, setNowMin] = useState(nowMinutes);
@@ -124,6 +126,7 @@ export function StoreProvider({ children }) {
   // ---- data fetch ----
   const refresh = useCallback(async ({ silent } = {}) => {
     let notionOk = true, gcalOk = true;
+    setCalendarLoading(true);
     const emailRevision = emailMutationRevision.current;
     const [tRes, pRes, cRes, eRes, aRes] = await Promise.allSettled([
       api.getTasks(),
@@ -161,6 +164,7 @@ export function StoreProvider({ children }) {
     }
     if (cRes.status === 'fulfilled') setCalendar(cRes.value.weeks);
     else gcalOk = false;
+    setCalendarLoading(false);setCalendarError(!gcalOk);
     if (PROJECTS_ENABLED) {
       api.getLogos().then(r => setLogos(r.logos)).catch(() => { /* logos are cosmetic */ });
       api.getAliases().then(r => setAliases(r.aliases)).catch(() => { /* shorthand only */ });
@@ -179,6 +183,8 @@ export function StoreProvider({ children }) {
     const iv = setInterval(() => refresh({ silent: true }), POLL_MS);
     return () => clearInterval(iv);
   }, [refresh]);
+
+  const calendarNavigation=useCalendarNavigation({calendar,todayISO,loading:calendarLoading,error:calendarError,refresh});
 
   // minutes-ago ticker for the sync label
   const [, forceTick] = useState(0);
@@ -500,7 +506,7 @@ export function StoreProvider({ children }) {
     lifeAreas: LIFE_AREAS, energyLevels: ENERGY_LEVELS, estimates: ESTIMATES, contexts: CONTEXTS,
     textScale, cycleTextScale,
     view, setView,
-    tasks, projects, orderedProjects, calendar, clients,
+    tasks, projects, orderedProjects, calendar, clients, calendarLoading,calendarError,...calendarNavigation,
     emailReview, emailError, emailLoading, emailItems,
     completeEmail, emailCompleting, emailCompletionErrors,
     emailArchiveActions, emailArchiveHistoryError, emailArchiveBusy, emailArchiveErrors, runEmailArchiveAction, openArchiveHistory,

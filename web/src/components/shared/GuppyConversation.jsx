@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { useStore } from '../../state/store.jsx';
 import './guppy.css';
 import ChatMarkdown from './ChatMarkdown.jsx';
+import VoiceCheck from './VoiceCheck.jsx';
 
 function ChatImages({images=[],onRemove}) {
   if(!images.length)return null;
@@ -86,7 +87,7 @@ export default function GuppyConversation({ onOpenReference }) {
   const jump = () => { follow.current = true; setAway(false); if (scroll.current) { scroll.current.scrollTop=scroll.current.scrollHeight; remember(scroll.current); } };
   const send = async text => { const value=typeof text==='string'?text:guppy.draft; if(value.trim() || guppy.images.length) { jump(); await guppy.send(value); } };
   return <div className="guppy-conversation" onKeyDown={event => { if(event.key!=='Escape')event.stopPropagation(); }}>
-    <div className="guppy-connection" role="status" title="Same GUPPI profile, memory, and tools. This conversation is separate from other chats.">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</div>
+    <div className="guppy-connection" title="Same GUPPI profile, memory, and tools. This conversation is separate from other chats."><span role="status">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</span><VoiceCheck/></div>
     <div className="guppy-transcript cc-scrollbar" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
       {guppy.hasOlder && <p className="guppy-empty">Showing recent messages. Earlier messages remain saved in Hermes.</p>}
       {!guppy.messages.length && !guppy.running && <p className="guppy-empty">Same GUPPI, right here. Ask about your tasks, calendar, or whatever needs sorting out.</p>}

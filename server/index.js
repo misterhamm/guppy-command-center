@@ -15,6 +15,7 @@ import { readEmailReview } from './sources/email-review.js';
 import { emailCompletionHandler } from './email-completion.js';
 import { createEmailArchiveRouter } from './email-archive-router.js';
 import { createChatRouter } from './chat-router.js';
+import { createVoiceTestRouter } from './voice-test.js';
 import { calendarWeekStart, trimCalendarCache } from './calendar-range.js';
 import { createFileAuth } from './auth.js';
 
@@ -23,6 +24,7 @@ app.disable('x-powered-by');
 app.set('trust proxy', 'loopback'); // only the local Caddy proxy is trusted
 app.get('/healthz', (_req, res) => res.json({ ok: true })); // loopback deploy probe, no integration details
 app.use('/api', createFileAuth(undefined, { secure: process.env.CC_INSECURE_LOCAL !== 'true' }));
+app.use('/api/guppy/voice-test', createVoiceTestRouter());
 app.use('/api/guppy', createChatRouter());
 app.use(express.json({ limit: '8mb' })); // logo uploads arrive as base64 data URLs
 

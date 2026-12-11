@@ -11,6 +11,7 @@ Built from the design handoff in [`design_handoff_command_center/`](design_hando
   - `GET /api/tasks` · `POST /api/tasks` · `PATCH /api/tasks/:id`
   - `GET /api/projects` (read-only)
   - `GET /api/calendar` (this week + next week, Mon–Sun); optional `?weekStart=YYYY-MM-DD` selects a real Monday
+  - `POST /api/guppy/voice-test` (isolated free audio diagnostic)
   - `GET /api/guppy/chat` · `POST /api/guppy/chat` · `GET /api/guppy/events` (SSE) · `POST /api/guppy/stop` · `POST /api/guppy/respond`
   - `GET /api/health`
 - **`design_handoff_command_center/`** — the design reference (prototypes, screenshots, seed data). Not production code.
@@ -61,6 +62,17 @@ The Calendar tab has previous/following week arrows, This week/Next week shortcu
 - Each event retains its original `id`, full `startDate/endDate` (inclusive last date), and, for timed entries, `startAt/endAt`. Day slices carry `dayISO`, `startMin/endMin` clamped to 0–1440, and continuation flags. Expansion is bounded to the 14 returned dates, including events overlapping either query edge.
 - All-day entries sort first and never occupy timed Now/Up next. Valid zero-duration appointments retain their original timestamp, show one time, and do not acquire an invented duration or Now slot. Empty states say No events only for loaded groups; loading and failed fetches remain explicit, with Retry for browsed weeks.
 - Today's default feed remains separate from browsing, so jumping into another month cannot change Overview/Now. Late responses from abandoned selections are ignored. The server retains at most 16 cached calendar ranges; the browser keeps eight loaded weeks in memory, not browser storage. Loaded browsed events remain resolvable from details and explicit chat references. Ordinary clicks retain the selected date for repeated multi-day IDs.
+
+## Free voice check (diagnostic)
+
+Open Chat, then **Voice check** in its connection header. Tap **Start recording**, allow the microphone, say a short sentence, and **Stop and check**. The check shows a transcript and speaks a labelled diagnostic echo; it does not submit an agent turn, answer calendar/task questions, modify tasks, or consume the private chat draft. **Play reply** remains available if the browser blocks autoplay.
+
+- Authenticated same-origin `POST /api/guppy/voice-test`, mounted before the chat JSON parser. No browser-selected profile, provider, path, URL, text prompt, or Hermes credential.
+- Existing default-profile Hermes audio APIs only, over loopback. Local transcription and free Edge synthesis must be selected before each speech stage; other provider settings are refused rather than switched or silently billed. No paid live-session endpoint is used, and no Hermes settings/dependencies were changed.
+- The dialog discloses that audio is transcribed on the server and the transcript is sent to Microsoft's free Edge speech service. Audio/transcripts are not saved by this app or added to chat. Existing provider retention policies still apply.
+- Maximum 12-second recording, 1 MiB upload, one processing slot and ten checks per ten minutes. Pipe-only ffmpeg decoding validates the media and caps decoded duration before transcription; no upload files are retained by the app. Recheck account validity before returning a private result.
+- Close, Cancel, page hiding and unmount stop microphone tracks/playback, abort requests and ignore late grants/results. The dialog restores focus to its opener. Timing distinguishes reply readiness from actual browser playback start.
+- Automated browser runs use explicit fake capture/audio fixtures. Live synthetic speech verifies the deployed backend and media path, not the user's physical microphone, speakers, noise conditions or actual Comet build. This is not continuous conversation, wake-word or background mode.
 
 ## GUPPI chat
 

@@ -7,6 +7,8 @@ import session from '../../server/node_modules/express-session/index.js';
 import bcrypt from '../../server/node_modules/bcryptjs/index.js';
 import { createAuth } from '../../server/auth.js';
 import { createChatRouter } from '../../server/chat-router.js';
+import {createVoiceTestRouter,VoiceTestService} from '../../server/voice-test.js';
+import {voiceAudioFixture} from './voice-fixture.mjs';
 import { chatFixture } from './chat-fixture.mjs';
 import { buildTasks, buildCalendar } from '../../server/mockData.js';
 
@@ -19,6 +21,7 @@ const workspaceDirectory = mkdtempSync(path.join(os.tmpdir(), 'cc-browser-worksp
 const workspace = new ChatWorkspace({ directory: workspaceDirectory });
 process.on('exit', () => rmSync(workspaceDirectory, {recursive:true,force:true}));
 const chat = chatFixture({images:workspace.images});
+app.use('/api/guppy/voice-test',createVoiceTestRouter({limit:100,service:new VoiceTestService({request:async(path,body)=>{if(path==='/api/config')return {stt:{provider:'local'},tts:{provider:'edge'}};if(path==='/api/audio/transcribe')return {ok:true,provider:'local',transcript:'Browser voice fixture'};if(path==='/api/audio/speak')return {ok:true,provider:'edge',data_url:voiceAudioFixture};throw Error('Unexpected voice fixture request');}})}));
 app.use('/api/guppy', createChatRouter({ service: chat, workspace, heartbeatMs: 100 }));
 app.use(express.json());
 app.post('/api/__test/chat/reset', (_req, res) => { chat.reset(); res.json({ ok: true }); });

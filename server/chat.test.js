@@ -92,7 +92,7 @@ test('voice admission uses the same session with a per-turn hint and no image at
  assert.equal(typeof service.sendVoice,'function','Voice admission is not implemented');
  const result=await service.sendVoice('chris',{text:'What is next?',submissionId:'voice-submission-1234',context:{view:'today',references:[]}});
  assert.equal(result.admissionId,'test-admission');const submitted=rpc.calls.find(c=>c.method==='prompt.submit').params;
- assert.equal(submitted.text,'What is next?');assert.match(submitted.api_text,/spoken/);assert.equal(submitted.model_override,undefined);assert.equal(submitted.surface,undefined);assert.equal(submitted.voice_turn,undefined);assert.equal(submitted.attachments,undefined);
+ assert.equal(submitted.text,'What is next?');assert.match(submitted.api_text,/spoken/);assert.match(submitted.api_text,/ordinary conversation directly/i);assert.match(submitted.api_text,/required tools|tools required/);assert.equal(submitted.model_override,undefined);assert.equal(submitted.surface,undefined);assert.equal(submitted.voice_turn,undefined);assert.equal(submitted.attachments,undefined);
  const saved=JSON.parse(await readFile(service.entry('chris').file,'utf8'));assert.equal(saved.voiceTurns['voice-submission-1234'].admissionId,result.admissionId);
 });
 

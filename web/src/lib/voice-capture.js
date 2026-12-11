@@ -1,7 +1,7 @@
 import {VoiceTurnDetector,voiceWav} from './voice-turn.js';
 
 export class LocalVoiceCapture {
- constructor({onTurn,onActivity=()=>{},onError=()=>{}}){this.onTurn=onTurn;this.onActivity=onActivity;this.onError=onError;this.stopped=false;}
+ constructor({onTurn,onReady=()=>{},onActivity=()=>{},onError=()=>{}}){this.onReady=onReady;this.onTurn=onTurn;this.onActivity=onActivity;this.onError=onError;this.stopped=false;}
  stop(){
   this.stopped=true;clearInterval(this.watchdog);
   if(this.node){this.node.port.onmessage=null;this.node.disconnect();}
@@ -12,7 +12,7 @@ export class LocalVoiceCapture {
  deliver(result){
   if(!result||this.stopped)return;
   let blob=null;if(result.samples?.length)blob=new Blob([voiceWav(result.samples,result.sampleRate)],{type:'audio/wav'});
-  this.stop();this.onTurn(blob,result.reason);
+  const endpointMs=result.reason==='silence'?this.detector?.quiet||0:0;this.stop();this.onTurn(blob,result.reason,{endpointMs,basis:result.reason==='silence'?'speech':'manual'});
  }
  finish(){if(!this.stopped&&this.detector)this.deliver(this.detector.finish('manual'));}
  async start(){
@@ -31,7 +31,7 @@ export class LocalVoiceCapture {
    let talking=false;this.lastFrame=performance.now();
    const fail=message=>{if(!this.stopped){this.stop();this.onError(new Error(message));}};
    node.port.onmessage=event=>{
-    if(this.stopped)return;this.lastFrame=performance.now();
+    if(this.stopped)return;this.lastFrame=performance.now();if(!this.ready){this.ready=true;this.onReady();}
     try{const result=this.detector.push(event.data);if(talking!==this.detector.talking){talking=this.detector.talking;this.onActivity(talking);}if(result)this.deliver(result);}catch{fail('Microphone processing failed. Resume hands-free or use manual recording.');}
    };
    node.onprocessorerror=()=>fail('Browser audio processing stopped. Resume hands-free or use manual recording.');

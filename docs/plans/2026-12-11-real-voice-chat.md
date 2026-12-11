@@ -1,0 +1,11 @@
+# Manual real voice chat
+
+Deliver a foreground-only manual voice loop inside the existing Command Center Chat. Keep free local transcription and Edge speech, the current session/model/memory/tools, and ordinary approval/clarification controls. No Hermes configuration, credentials, providers or dependencies change.
+
+1. Split the already-tested diagnostic audio service into reusable bounded transcribe/speak operations, preserving its existing endpoint and regression tests.
+2. Admit voice text through the existing ChatService, without consuming typed drafts or attaching draft images. Add a per-turn voice presentation hint only; do not select a voice model or change the session/system prompt.
+3. Persist minimal per-account voice admission receipts. Read only `prompt.receipt(include_result=true).result.final_response` for that owned, successfully completed admission. Never pick the latest chat bubble or read partial/tool/hidden content. Unknown/interrupted/failed admissions do not become spoken success.
+4. Add authenticated same-origin transcribe, send, reply and speak routes. Browser cannot select arbitrary native sessions/providers/models or ask the speech route to read arbitrary text.
+5. Add a Voice dialog beside Voice check. Record → Stop and send → real reply → speech, plus replay/synthesis-only retry. At the time cap, transcribe for explicit review rather than auto-sending. Preserve the live transcript. Show the existing approval/clarification controls without automatic answers. Closing/hiding ends capture/playback, not already-submitted work.
+6. Verify codecs/limits/free-provider gates, account and receipt binding/restart, incomplete/failed results, draft/image preservation, permission/cancel/late grants/autoplay, approval flow, and desktop/phone/short viewport layout. Keep fixture browser responses distinct from real model proof.
+7. Run full suites and isolated build; exercise a real harmless voice turn in a new isolated native conversation and synthesize its actual receipt result. Deploy, verify public auth/UI/transcription and reject foreign receipts; do not submit test turns into the user's active production conversation. Revoke temporary sessions and verify configuration remains unchanged.

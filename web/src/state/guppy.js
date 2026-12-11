@@ -75,10 +75,20 @@ export function useGuppyChat(context) {
       return false;
     } finally { posting.current = false; }
   };
+  const sendVoice = async text => {
+    if(typeof text!=='string'||!text.trim()||posting.current||!state.connected||state.running||!workspace.workspaceReady)return null;
+    posting.current=true;setState(old=>({...old,running:true,error:'',activity:'Sending voice message…'}));
+    try{
+      const result=await api.guppyVoiceSend({text,submissionId:crypto.randomUUID(),context:{...contextRef.current,references:workspace.currentDraft.current.references}});
+      if(typeof result.admissionId!=='string'||!result.admissionId)throw new Error('Voice delivery could not be confirmed. Check the chat before retrying.');
+      return result;
+    }catch(error){if(mounted.current)setState(old=>({...old,running:false,error:error.status?error.message:'Unable to confirm delivery. Check the chat before resending.'}));return null;}
+    finally{posting.current=false;}
+  };
   const action = async fn => {
     try { await fn(); if (mounted.current) setState(old => ({ ...old, error: '' })); }
     catch (error) { if (mounted.current) setState(old => ({ ...old, error: error.message })); }
   };
-  return { ...state, ...workspace, openChat, openRequest, surfaceOpen, setSurfaceOpen, readingPosition, saveReadingPosition, connect: useCallback(() => setActive(true), []), reconnect: () => setRevision(value => value + 1), send,
+  return { ...state, ...workspace, openChat, openRequest, surfaceOpen, setSurfaceOpen, readingPosition, saveReadingPosition, connect: useCallback(() => setActive(true), []), reconnect: () => setRevision(value => value + 1), send, sendVoice,
     stop: () => action(api.guppyStop), respond: body => action(() => api.guppyRespond(body)) };
 }

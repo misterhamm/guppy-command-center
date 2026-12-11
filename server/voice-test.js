@@ -1,4 +1,4 @@
-// Isolated diagnostic only. No ChatService, agent prompt, task or calendar access.
+// Bounded reusable speech and an isolated diagnostic. No agent admission in this module.
 import { Router, json } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { execFile } from 'node:child_process';
@@ -71,30 +71,46 @@ export class VoiceTestService {
   async freeOnly(signal) {
     const config = await this.request('/api/config', undefined, signal);
     if (config.stt?.enabled === false || config.stt?.provider !== 'local' || config.tts?.provider !== 'edge') {
-      throw fail(409, 'Voice check requires local transcription and free Edge speech. No provider settings were changed.');
+      throw fail(409, 'Voice requires local transcription and free Edge speech. No provider settings were changed.');
     }
+  }
+  async withSlot(action) {
+    if (this.busy) throw fail(429, 'Another voice request is processing. Wait a moment and try again.');
+    this.busy = true;
+    try { return await action(); } finally { this.busy = false; }
+  }
+  async transcribeCore(input, signal) {
+    const started = performance.now(), dataUrl = await this.normalize(input);
+    await this.freeOnly(signal);
+    const beforeText = performance.now();
+    const text = await this.request('/api/audio/transcribe', { data_url: dataUrl, mime_type: 'audio/wav' }, signal);
+    if (text.provider !== 'local' || text.ok !== true || typeof text.transcript !== 'string') throw unavailable();
+    return { transcript: text.transcript.trim().slice(0, 1500), timings: { transcribeMs: Math.round(performance.now()-beforeText), totalMs: Math.round(performance.now()-started) } };
+  }
+  async transcribe(body, signal) {
+    const input = recording(body);
+    return this.withSlot(() => this.transcribeCore(input, signal));
+  }
+  async speechCore(text, signal) {
+    await this.freeOnly(signal);
+    const started = performance.now();
+    const speech = await this.request('/api/audio/speak', { text }, signal);
+    if (speech.ok !== true || speech.provider !== 'edge' || typeof speech.data_url !== 'string' || !/^data:audio\/(?:mpeg|wav|ogg);base64,[A-Za-z0-9+/]+=*$/.test(speech.data_url) || speech.data_url.length > 2*1024*1024) throw unavailable();
+    return { audioDataUrl: speech.data_url, timings: { synthesizeMs: Math.round(performance.now()-started) } };
+  }
+  async speak(text, signal) {
+    if(typeof text!=='string'||!text.trim()||text.length>1200)throw fail(400,'Invalid spoken reply.');
+    return this.withSlot(() => this.speechCore(text,signal));
   }
   async check(body, signal) {
     const input = recording(body);
-    if (this.busy) throw fail(429, 'Another voice check is processing. Wait a moment and try again.');
-    this.busy = true;
-    const started = performance.now();
-    try {
-      const dataUrl = await this.normalize(input);
-      await this.freeOnly(signal);
-      const beforeText = performance.now();
-      const text = await this.request('/api/audio/transcribe', { data_url: dataUrl, mime_type: 'audio/wav' }, signal);
-      if (text.provider !== 'local' || text.ok !== true || typeof text.transcript !== 'string') throw unavailable();
-      const transcript = text.transcript.trim().slice(0, 1500);
-      const transcribeMs = Math.round(performance.now() - beforeText);
-      if (!transcript) return { diagnostic: true, transcript: '', reply: '', audioDataUrl: null, timings: { transcribeMs, totalMs: Math.round(performance.now() - started) } };
-      await this.freeOnly(signal);
-      const reply = 'Voice check complete. I heard: ' + transcript.slice(0, 180) + '. This was a test, not a chat request.';
-      const beforeSpeech = performance.now();
-      const speech = await this.request('/api/audio/speak', { text: reply }, signal);
-      if (speech.ok !== true || speech.provider !== 'edge' || typeof speech.data_url !== 'string' || !/^data:audio\/(?:mpeg|wav|ogg);base64,[A-Za-z0-9+/]+=*$/.test(speech.data_url) || speech.data_url.length > 2 * 1024 * 1024) throw unavailable();
-      return { diagnostic: true, transcript, reply, audioDataUrl: speech.data_url, timings: { transcribeMs, synthesizeMs: Math.round(performance.now() - beforeSpeech), totalMs: Math.round(performance.now() - started) } };
-    } finally { this.busy = false; }
+    return this.withSlot(async () => {
+      const started = performance.now(), decoded = await this.transcribeCore(input, signal);
+      if (!decoded.transcript) return { diagnostic:true, transcript:'', reply:'', audioDataUrl:null, timings:decoded.timings };
+      const reply = 'Voice check complete. I heard: '+decoded.transcript.slice(0,180)+'. This was a test, not a chat request.';
+      const speech = await this.speechCore(reply, signal);
+      return { diagnostic:true, transcript:decoded.transcript, reply, audioDataUrl:speech.audioDataUrl, timings:{...decoded.timings,...speech.timings,totalMs:Math.round(performance.now()-started)} };
+    });
   }
 }
 

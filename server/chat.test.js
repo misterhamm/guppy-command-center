@@ -20,6 +20,7 @@ class FakeRPC extends EventEmitter {
     this.calls.push({ method, params });
     if (method === 'session.create' || method === 'session.resume') return this.snapshot;
     if (method === 'session.transcript') return {rows:this.snapshot.display_messages||this.snapshot.messages,next_cursor:null};
+    if (method === 'prompt.receipt') return this.receipt;
     if (method === 'prompt.submit') return { admission_id: 'test-admission' };
     if (method === 'image.attach_bytes') return {attached:true,path:'/gateway/cache/images/fixture.png',mime:'image/png'};
     return { status: 'resolved' };
@@ -86,7 +87,28 @@ test('prompt submission keeps readable user text and supplies dashboard context 
   await assert.rejects(service.send('chris', { text: 'Different text', submissionId: 'test-submission-1234' }), { status: 400 });
 });
 
-test('empty, oversized, malformed and overlapping turns are refused', async t => {
+test('voice admission uses the same session with a per-turn hint and no image attachments',async t=>{
+ const {service,rpc}=await serviceFixture(t);
+ assert.equal(typeof service.sendVoice,'function','Voice admission is not implemented');
+ const result=await service.sendVoice('chris',{text:'What is next?',submissionId:'voice-submission-1234',context:{view:'today',references:[]}});
+ assert.equal(result.admissionId,'test-admission');const submitted=rpc.calls.find(c=>c.method==='prompt.submit').params;
+ assert.equal(submitted.text,'What is next?');assert.match(submitted.api_text,/spoken/);assert.equal(submitted.model_override,undefined);assert.equal(submitted.surface,undefined);assert.equal(submitted.voice_turn,undefined);assert.equal(submitted.attachments,undefined);
+ const saved=JSON.parse(await readFile(service.entry('chris').file,'utf8'));assert.equal(saved.voiceTurns['voice-submission-1234'].admissionId,result.admissionId);
+});
+
+test('voice replies use only the owned completed admission result, not the latest chat bubble',async t=>{
+ const {service,rpc,directory}=await serviceFixture(t);await service.sendVoice('chris',{text:'Voice question',submissionId:'voice-reply-submission'});
+ assert.equal(typeof service.voiceReply,'function','Voice result lookup is not implemented');
+ rpc.receipt={admission_id:'test-admission',ref:{session_id:'private-test-session'},status:'started',outcome:null};
+ assert.deepEqual(await service.voiceReply('chris','test-admission'),{status:'pending'});
+ rpc.snapshot.messages=[{role:'assistant',text:'Unrelated latest response'}];rpc.receipt={...rpc.receipt,status:'terminal',outcome:'completed',result:{final_response:'The actual answer.',messages:[{role:'tool',text:'private tool'}],reasoning:'private reasoning'}};
+ assert.deepEqual(await service.voiceReply('chris','test-admission'),{status:'complete',text:'The actual answer.'});
+ await assert.rejects(service.voiceReply('another-user','test-admission'),{status:404});await assert.rejects(service.voiceReply('chris','foreign-admission'),{status:404});
+ for(const outcome of ['interrupted','failed','cancelled']){rpc.receipt.outcome=outcome;assert.deepEqual(await service.voiceReply('chris','test-admission'),{status:'failed'});}
+ rpc.receipt.outcome='completed';const resumed=new ChatService({directory,rpcFactory:()=>rpc});t.after(()=>resumed.close());assert.equal((await resumed.voiceReply('chris','test-admission')).text,'The actual answer.');
+});
+
+test('empty, oversized, malformed and overlapping turns are refused'  , async t => {
   const { service, rpc } = await serviceFixture(t);
   for (const text of ['', ' ', 'x'.repeat(16001), '🔒'.repeat(4001)]) await assert.rejects(service.send('chris', { text, submissionId: 'test-submission-1234' }), { status: 400 });
   await assert.rejects(service.send('chris', { text: 'hi', submissionId: '../bad' }), { status: 400 });
@@ -243,4 +265,11 @@ test('private image routes and workspace image revisions cannot be forged or sil
  assert.equal((await fetch(base+'/guppy/chat',{method:'POST',headers,body:JSON.stringify(body)})).status,409);assert.equal(sent,0);
  body.images=[image.id];const accepted=await(await fetch(base+'/guppy/chat',{method:'POST',headers,body:JSON.stringify(body)})).json();assert.equal(accepted.ok,true);assert.deepEqual(accepted.workspace.images,[]);assert.equal(sent,1);
  const logout=await fetch(base+'/auth/logout',{method:'POST',headers:{cookie,origin}});await logout.arrayBuffer();assert.equal((await fetch(url,{headers:{cookie}})).status,401);
+});
+
+test('voice receipt ownership and replay survive restart and reject mismatched native receipts',async t=>{
+ const {service,rpc,directory}=await serviceFixture(t);const body={text:'Owned question',submissionId:'persisted-voice-submission'};await service.sendVoice('chris',body);const resumed=new ChatService({directory,rpcFactory:()=>rpc});t.after(()=>resumed.close());assert.equal((await resumed.sendVoice('chris',body)).admissionId,'test-admission');assert.equal(rpc.calls.filter(c=>c.method==='prompt.submit').length,1);await assert.rejects(resumed.sendVoice('chris',{...body,text:'Different question'}),{status:400});
+ for(const receipt of [{admission_id:'foreign',ref:{session_id:'private-test-session'},status:'terminal',outcome:'completed',result:{final_response:'Wrong answer'}},{admission_id:'test-admission',ref:{session_id:'foreign-session'},status:'terminal',outcome:'completed',result:{final_response:'Wrong answer'}}]){rpc.receipt=receipt;await assert.rejects(resumed.voiceReply('chris','test-admission'),{status:503});}
+ rpc.receipt={admission_id:'test-admission',ref:{session_id:'private-test-session'},status:'unknown',result:{final_response:'Unconfirmed'}};assert.deepEqual(await resumed.voiceReply('chris','test-admission'),{status:'unknown'});
+ rpc.receipt={...rpc.receipt,status:'terminal',outcome:'completed',result:{final_response:null}};assert.deepEqual(await resumed.voiceReply('chris','test-admission'),{status:'failed'});
 });

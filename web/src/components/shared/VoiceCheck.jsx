@@ -2,14 +2,14 @@ import React, {useCallback,useEffect,useRef,useState} from 'react';
 import {api} from '../../api/client.js';
 import './voice-check.css';
 
-function silentAudio(){
+export function silentAudio(){
  const bytes=new Uint8Array(76),view=new DataView(bytes.buffer);
  const text=(offset,value)=>{for(let i=0;i<value.length;i++)bytes[offset+i]=value.charCodeAt(i);};
  text(0,'RIFF');view.setUint32(4,68,true);text(8,'WAVEfmt ');view.setUint32(16,16,true);view.setUint16(20,1,true);view.setUint16(22,1,true);view.setUint32(24,16000,true);view.setUint32(28,32000,true);view.setUint16(32,2,true);view.setUint16(34,16,true);text(36,'data');view.setUint32(40,32,true);
  return 'data:audio/wav;base64,'+btoa(String.fromCharCode(...bytes));
 }
-const blobUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Recording could not be read.'));reader.readAsDataURL(blob);});
-function microphoneError(error){
+export const blobUrl=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Recording could not be read.'));reader.readAsDataURL(blob);});
+export function microphoneError(error){
  if(error.name==='NotAllowedError')return 'Microphone access was denied. Allow the microphone for this site in your browser, then try again.';
  if(error.name==='NotFoundError')return 'No microphone was found. Connect one and try again.';
  if(error.name==='NotReadableError')return 'The microphone could not be opened. Check whether another app is using it.';

@@ -14,8 +14,17 @@ test('voice check transcribes and returns a clearly diagnostic spoken echo, with
 });
 
 const free={stt:{provider:'local',enabled:true},tts:{provider:'edge'}};
+test('transcription can run without generating a diagnostic reply',async()=>{
+ const calls=[];const service=new module.VoiceTestService({normalize:async()=>audio,request:async path=>{calls.push(path);return path==='/api/config'?free:{ok:true,provider:'local',transcript:'A real voice message'};}});
+ assert.equal(typeof service.transcribe,'function','Reusable transcription is missing');const r=await service.transcribe({dataUrl:audio});assert.equal(r.transcript,'A real voice message');assert.deepEqual(calls,['/api/config','/api/audio/transcribe']);
+});
+
 const reply=async(path)=>path==='/api/config'?free:path==='/api/audio/transcribe'?{ok:true,provider:'local',transcript:'Test sentence'}:{ok:true,provider:'edge',data_url:audio};
-test('paid or disabled providers are refused before transcription',async()=>{
+test('a completed reply can use free synthesis without another transcription',async()=>{
+ const calls=[];const service=new module.VoiceTestService({request:async(path,body)=>{calls.push({path,body});return path==='/api/config'?free:{ok:true,provider:'edge',data_url:audio};}});
+ assert.equal(typeof service.speak,'function','Reusable speech is missing');const r=await service.speak('The actual reply.');assert.equal(r.audioDataUrl,audio);assert.deepEqual(calls.map(c=>c.path),['/api/config','/api/audio/speak']);assert.equal(calls[1].body.text,'The actual reply.');
+});
+test('paid or disabled providers are refused before transcription' ,async()=>{
  for(const config of [{...free,stt:{provider:'openai'}},{...free,tts:{provider:'openai'}},{...free,stt:{provider:'local',enabled:false}}]){
   const calls=[];const service=new module.VoiceTestService({normalize:async()=>audio,request:async path=>{calls.push(path);return config;}});
   await assert.rejects(service.check({dataUrl:audio}),e=>e.status===409);assert.deepEqual(calls,['/api/config']);

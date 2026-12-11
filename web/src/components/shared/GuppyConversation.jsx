@@ -3,6 +3,7 @@ import { useStore } from '../../state/store.jsx';
 import './guppy.css';
 import ChatMarkdown from './ChatMarkdown.jsx';
 import VoiceCheck from './VoiceCheck.jsx';
+import VoiceChat from './VoiceChat.jsx';
 
 function ChatImages({images=[],onRemove}) {
   if(!images.length)return null;
@@ -35,7 +36,7 @@ function PromptCard({ prompt, respond, connected }) {
 }
 
 export default function GuppyConversation({ onOpenReference }) {
-  const { guppy } = useStore();
+  const { guppy, textScale } = useStore();
   const referenceHandler = useRef(onOpenReference); referenceHandler.current = onOpenReference;
   const openReference = useCallback(reference => referenceHandler.current?.(reference), []);
   const imageInput=useRef(null),composerInput=useRef(null);
@@ -86,15 +87,16 @@ export default function GuppyConversation({ onOpenReference }) {
   }, [guppy.saveReadingPosition]);
   const jump = () => { follow.current = true; setAway(false); if (scroll.current) { scroll.current.scrollTop=scroll.current.scrollHeight; remember(scroll.current); } };
   const send = async text => { const value=typeof text==='string'?text:guppy.draft; if(value.trim() || guppy.images.length) { jump(); await guppy.send(value); } };
+  const renderPrompts=()=>guppy.prompts.map(prompt=><PromptCard key={prompt.id} prompt={prompt} respond={guppy.respond} connected={guppy.connected}/>);
   return <div className="guppy-conversation" onKeyDown={event => { if(event.key!=='Escape')event.stopPropagation(); }}>
-    <div className="guppy-connection" title="Same GUPPI profile, memory, and tools. This conversation is separate from other chats."><span role="status">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</span><VoiceCheck/></div>
+    <div className="guppy-connection" title="Same GUPPI profile, memory, and tools. This conversation is separate from other chats."><span role="status">{guppy.connected ? 'Connected · conversation saved' : 'Connecting to GUPPI…'}</span><div className="guppy-voice-controls"><VoiceChat textScale={textScale} guppy={guppy} renderPrompts={renderPrompts}/><VoiceCheck/></div></div>
     <div className="guppy-transcript cc-scrollbar" ref={scroll} onScroll={event=>remember(event.currentTarget)} role="log" aria-label="Conversation with GUPPI" aria-live={away?'off':'polite'} aria-relevant="additions">
       {guppy.hasOlder && <p className="guppy-empty">Showing recent messages. Earlier messages remain saved in Hermes.</p>}
       {!guppy.messages.length && !guppy.running && <p className="guppy-empty">Same GUPPI, right here. Ask about your tasks, calendar, or whatever needs sorting out.</p>}
       {guppy.messages.map((message,index)=><div key={`${message.id}-${index}`} data-message-id={message.id} className={`guppy-message${message.mine?' guppy-mine':''}`}><span className="guppy-sr-only">{message.mine?'You: ':'GUPPI: '}</span><ChatMarkdown text={message.text} onOpenReference={openReference}/><ChatImages images={message.images}/></div>)}
       {guppy.partial && <div className="guppy-message guppy-streaming"><ChatMarkdown text={guppy.partial} onOpenReference={openReference}/></div>}
       {guppy.running && <p className="guppy-activity" role="status">{guppy.activity||'Thinking…'}</p>}
-      {guppy.prompts.map(prompt=><PromptCard key={prompt.id} prompt={prompt} respond={guppy.respond} connected={guppy.connected}/>)}
+      {renderPrompts()}
     </div>
     {away && <button type="button" className="guppy-jump" onClick={jump}>Jump to latest ↓</button>}
     {guppy.error && <div className="guppy-error" role="alert">{guppy.error}<button type="button" onClick={guppy.reconnect}>Reconnect</button></div>}

@@ -21,8 +21,9 @@ const workspaceDirectory = mkdtempSync(path.join(os.tmpdir(), 'cc-browser-worksp
 const workspace = new ChatWorkspace({ directory: workspaceDirectory });
 process.on('exit', () => rmSync(workspaceDirectory, {recursive:true,force:true}));
 const chat = chatFixture({images:workspace.images});
-app.use('/api/guppy/voice-test',createVoiceTestRouter({limit:100,service:new VoiceTestService({request:async(path,body)=>{if(path==='/api/config')return {stt:{provider:'local'},tts:{provider:'edge'}};if(path==='/api/audio/transcribe')return {ok:true,provider:'local',transcript:'Browser voice fixture'};if(path==='/api/audio/speak')return {ok:true,provider:'edge',data_url:voiceAudioFixture};throw Error('Unexpected voice fixture request');}})}));
-app.use('/api/guppy', createChatRouter({ service: chat, workspace, heartbeatMs: 100 }));
+const voiceAudio=new VoiceTestService({request:async(path,body)=>{if(path==='/api/config')return {stt:{provider:'local'},tts:{provider:'edge'}};if(path==='/api/audio/transcribe')return {ok:true,provider:'local',transcript:'Browser voice fixture'};if(path==='/api/audio/speak')return {ok:true,provider:'edge',data_url:voiceAudioFixture};throw Error('Unexpected voice fixture request');}});
+app.use('/api/guppy/voice-test',createVoiceTestRouter({limit:100,service:voiceAudio}));
+app.use('/api/guppy', createChatRouter({ service: chat, workspace, voiceAudio, heartbeatMs: 100 }));
 app.use(express.json());
 app.post('/api/__test/chat/reset', (_req, res) => { chat.reset(); res.json({ ok: true }); });
 app.post('/api/__test/chat/disconnect', (_req, res) => { chat.disconnect(); res.json({ ok: true }); });

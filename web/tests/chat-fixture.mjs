@@ -6,8 +6,9 @@ export function chatFixture({images}={}) {
   const snapshot = () => ({ messages, prompts, running, hasOlder: false, source: 'test-fixture' });
   const emit = value => events.emit('update', value);
   const later = (fn, ms) => { const timer = setTimeout(fn, ms); timers.push(timer); };
-  const complete = text => { messages = [...messages, { id: String(messages.length), mine: false, text }]; running = false; prompts = []; emit({ type: 'snapshot', ...snapshot() }); };
-  return {
+  const voiceReceipts=new Map();let activeVoice=null;
+  const complete = text => { if(activeVoice&&voiceReceipts.get(activeVoice)?.status==='pending')voiceReceipts.set(activeVoice,{...voiceReceipts.get(activeVoice),status:'complete',text});activeVoice=null;messages = [...messages, { id: String(messages.length), mine: false, text }]; running = false; prompts = []; emit({ type: 'snapshot', ...snapshot() }); };
+  const service = {
     snapshot: async () => snapshot(),
     subscribe: (_username, listener) => { events.on('update', listener); return () => events.off('update', listener); },
     send: async (_username, body) => {
@@ -24,11 +25,14 @@ export function chatFixture({images}={}) {
       }
       return { ok: true, admissionId: 'fixture-admission' };
     },
-    stop: async () => { timers.forEach(clearTimeout); complete('Stopped by you.'); return { ok: true }; },
+    sendVoice: async (username,body)=>{const result=await service.send(username,body);const id='fixture-voice-'+body.submissionId;voiceReceipts.set(id,{status:'pending',username});activeVoice=id;return{...result,admissionId:id};},
+    voiceReply:async(username,id)=>{const r=voiceReceipts.get(id);if(!r||r.username!==username)throw Object.assign(Error('Voice reply not found'),{status:404});return r.status==='complete'?{status:'complete',text:r.text}:{status:r.status};},
+    stop: async () => { if(activeVoice)voiceReceipts.set(activeVoice,{...voiceReceipts.get(activeVoice),status:'failed'});timers.forEach(clearTimeout); complete('Stopped by you.'); return { ok: true }; },
     respond: async (_username, body) => { emit({ type: 'settled', id: body.id }); complete('Fixture answer received: ' + (body.choice || body.answer)); return { ok: true }; },
-    reset: () => { timers.forEach(clearTimeout); timers = []; messages = []; prompts = []; running = false; context = null; },
+    reset: () => { voiceReceipts.clear();activeVoice=null;timers.forEach(clearTimeout); timers = []; messages = []; prompts = []; running = false; context = null; },
     seed: rows => { messages = rows; running = false; prompts = []; emit({type:'snapshot',...snapshot()}); },
     inspect: () => ({ ...snapshot(), context, listeners: events.listenerCount('update') }),
     disconnect: () => emit({ type: 'disconnected' }),
   };
+  return service;
 }

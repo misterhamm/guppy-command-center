@@ -2,12 +2,14 @@ import { Router, json } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { ChatService } from './chat-service.js';
 import { ChatWorkspace } from './chat-workspace.js';
+import {createVoiceRouter} from './voice-chat.js';
 
-export function createChatRouter({ service = new ChatService(), workspace, heartbeatMs = 10000 } = {}) {
+export function createChatRouter({ service = new ChatService(), workspace, voiceAudio, heartbeatMs = 10000 } = {}) {
   workspace ||= new ChatWorkspace({images:service.images});
   const images=workspace.images;
   if(service instanceof ChatService)service.images=images;
   const router = Router();
+  router.use('/voice',createVoiceRouter({chat:service,audio:voiceAudio}));
   const uploadLimit=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-8',legacyHeaders:false,message:{error:'Too many image uploads. Wait and try again.'}});
   router.post('/images',uploadLimit,json({limit:'7mb'}),async(req,res)=>{try{res.json(await images.upload(req.session.user.username,req.body));}catch(error){const status=[400,404,409,413,415,429,503].includes(error.status)?error.status:503;res.status(status).json({error:status===503?'Image processing is unavailable. Keep this page open and retry.':error.message});}});
   router.get('/images/:id',(req,res)=>{try{const {info,data}=images.read(req.session.user.username,req.params.id);res.set({'Content-Type':info.mime,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}).send(data);}catch(error){res.status(error.status||404).json({error:'Image unavailable.'});}});
